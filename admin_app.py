@@ -3287,7 +3287,17 @@ def call_redirect():
             width: 100%;
             box-shadow: 0 12px 32px rgba(6, 107, 50, 0.14);
         }
-        .icon { font-size: 52px; margin-bottom: 12px; }
+        .icon {
+            width: 68px;
+            height: 68px;
+            margin: 0 auto 14px;
+            border-radius: 50%;
+            background: #E8F5EE;
+            color: #066B32;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
         h2 { font-size: 20px; margin: 0 0 8px 0; color: #066B32; }
         p { font-size: 14px; color: #52685B; margin: 0 0 24px 0; }
         .btn-call {
@@ -3297,24 +3307,27 @@ def call_redirect():
             gap: 10px;
             width: 100%;
             padding: 14px 20px;
-            background: linear-gradient(135deg, #10B981, #059669);
+            background: linear-gradient(135deg, #0A8A42, #066B32);
             color: #FFFFFF;
             text-decoration: none;
             border-radius: 12px;
             font-size: 17px;
             font-weight: 700;
             box-sizing: border-box;
-            box-shadow: 0 4px 15px rgba(16, 185, 129, 0.4);
+            box-shadow: 0 4px 15px rgba(6, 107, 50, 0.32);
         }
     </style>
 </head>
 <body>
     <div class="card">
-        <div class="icon">📞</div>
+        <div class="icon">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+        </div>
         <h2>City Milliy Taomlar</h2>
         <p>Qo'ng'iroq ilovasi ochilmoqda...</p>
         <a href="tel:+998952604040" class="btn-call">
-            📞 +998 95 260 40 40
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+            <span>+998 95 260 40 40</span>
         </a>
     </div>
 </body>

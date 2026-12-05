@@ -1055,6 +1055,65 @@ body.light-theme .filter-tabs.category-pills-wrap .tab-btn.active {
   box-shadow: 0 6px 20px rgba(6, 107, 50, 0.36);
 }
 
+.btn-primary:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border-gold);
+  background: var(--bg-card-alt);
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition);
+  text-decoration: none;
+}
+
+.btn-secondary:hover {
+  background: rgba(6, 107, 50, 0.14);
+  border-color: var(--gold-primary);
+  color: var(--gold-primary);
+}
+
+body.light-theme .btn-secondary {
+  background: #F4F9F6;
+  border-color: #CBE3D5;
+  color: #0F2318;
+}
+
+body.light-theme .btn-secondary:hover {
+  background: #E8F5EE;
+  border-color: #066B32;
+  color: #066B32;
+}
+
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  box-shadow: var(--shadow-card);
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.spin-icon {
+  animation: spin 0.9s linear infinite;
+}
+
 /* ==========================================================================
    SCROLLABLE CONTENT
    ========================================================================== */
@@ -1619,6 +1678,10 @@ body.light-theme .filter-tabs.category-pills-wrap .tab-btn.active {
 .btn-pay-now {
   width: 100%;
   height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   background: linear-gradient(135deg, #0A8A42, #066B32);
   border: none;
   border-radius: 12px;
@@ -1638,6 +1701,11 @@ body.light-theme .filter-tabs.category-pills-wrap .tab-btn.active {
 }
 
 .btn-modal-action {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   padding: 10px 14px;
   border-radius: 10px;
   border: 1px solid var(--border-gold);
@@ -1977,6 +2045,17 @@ body.light-theme .menu-category-tag {
 
 .toast.error {
   border-left: 4px solid #EF4444;
+}
+
+.toast.warning {
+  border-left: 4px solid #F59E0B;
+}
+
+body.light-theme .toast {
+  background-color: #FFFFFF;
+  color: #0F2318;
+  border-color: #CBE3D5;
+  box-shadow: 0 12px 32px rgba(6, 107, 50, 0.16);
 }
 
 @keyframes slide-in {
@@ -2399,7 +2478,7 @@ body.light-theme .pos-dish-qty-bar.empty {
 }
 
 .pos-cart-item {
-  background: var(--bg-hover);
+  background: var(--bg-card-alt);
   border: 1px solid var(--border-subtle);
   border-radius: 8px;
   padding: 10px;
@@ -2694,7 +2773,9 @@ body.light-theme .pos-mode-btn.active {
 }
 
 .pos-mode-icon {
-  font-size: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   line-height: 1;
 }
 
@@ -2970,15 +3051,25 @@ body.light-theme .pos-builder-total-val {
 }
 
 .receipt-font-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid var(--border-subtle);
-  color: var(--text-secondary);
+  color: var(--text-muted);
   font-size: 12px;
   font-weight: 600;
-  padding: 5px 12px;
+  padding: 5px 11px;
   border-radius: 8px;
   cursor: pointer;
   transition: all 0.2s ease;
+}
+
+body.light-theme .receipt-font-btn {
+  background: #FFFFFF;
+  border-color: #D3E4DA;
+  color: #2B4536;
 }
 
 .receipt-font-btn:hover {

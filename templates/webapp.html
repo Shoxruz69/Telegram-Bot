@@ -967,8 +967,9 @@
             <div class="checkout-form">
                 <div style="display: flex; gap: 8px; margin-bottom: 8px;">
                     <input type="tel" id="form-phone" placeholder="Telefon raqam (+998901234567)" class="form-input" style="flex: 1; margin-bottom: 0;">
-                    <button type="button" class="btn" onclick="openPhoneModal()" style="width: auto; padding: 0 14px; border-radius: 12px; font-size: 12.5px; font-weight: 700; background: rgba(6, 107, 50, 0.12); border: 1px solid var(--border-gold); color: var(--gold); white-space: nowrap; display: flex; align-items: center; gap: 4px;">
-                        <span>📱 Ulash</span>
+                    <button type="button" class="btn" onclick="openPhoneModal()" style="width: auto; padding: 0 14px; border-radius: 12px; font-size: 12.5px; font-weight: 700; background: rgba(6, 107, 50, 0.12); border: 1px solid var(--border-gold); color: var(--gold); white-space: nowrap; display: flex; align-items: center; gap: 5px; cursor: pointer;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>
+                        <span>Ulash</span>
                     </button>
                 </div>
 
@@ -1000,7 +1001,10 @@
                     <div class="card-box" onclick="copyCardNumber()" style="cursor: pointer;" title="Nusxalash uchun bosing">
                         <strong id="card-num-text">8600 0000 0000 0000</strong><br>
                         <small id="card-name-text">Ism Familiya</small>
-                        <div style="font-size: 10.5px; color: var(--gold); margin-top: 3px;">📋 Nusxalash uchun ustiga bosing</div>
+                        <div style="font-size: 10.5px; color: var(--gold); margin-top: 4px; display: inline-flex; align-items: center; gap: 4px; font-weight: 600;">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                            <span>Nusxalash uchun ustiga bosing</span>
+                        </div>
                     </div>
                     <p id="lbl-card-receipt" style="margin-top:10px;">To'lov chekini yuklang (ixtiyoriy):</p>
                     <input type="file" id="form-receipt" accept="image/*" class="form-input">
@@ -1017,7 +1021,9 @@
     <div class="modal-overlay phone-layer" id="phone-modal">
         <div class="modal-content" style="text-align: center; max-width: 440px; margin: 0 auto;">
             <div class="modal-handle"></div>
-            <div style="font-size: 38px; margin: 6px 0 4px;">📱</div>
+            <div style="width: 56px; height: 56px; margin: 4px auto 12px; border-radius: 50%; background: rgba(6, 107, 50, 0.12); color: var(--gold); display: flex; align-items: center; justify-content: center;">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>
+            </div>
             <h3 style="font-size: 19px; font-weight: 800; margin-bottom: 6px; color: var(--gold-primary);">Telefon raqamingiz</h3>
             <p style="font-size: 13px; color: var(--text-muted); line-height: 1.45; margin-bottom: 18px;">
                 Buyurtmangiz yetib borganda kuryer siz bilan bog'lanishi uchun telefon raqamingizni tasdiqlang:
@@ -1042,7 +1048,7 @@
             </div>
 
             <div style="display: flex; gap: 10px;">
-                <button type="button" class="btn" onclick="closePhoneModal()" style="flex: 1; padding: 13px; border-radius: 12px; font-weight: 600; background: rgba(255,255,255,0.06); border: 1px solid var(--border-gold); color: var(--text-muted);">
+                <button type="button" class="btn" onclick="closePhoneModal()" style="flex: 1; padding: 13px; border-radius: 12px; font-weight: 600; background: var(--card-hover); border: 1px solid var(--border-gold); color: var(--text-muted); cursor: pointer;">
                     Keyinroq
                 </button>
                 <button type="button" class="btn btn-primary" onclick="submitUserPhone()" 
@@ -1629,11 +1635,9 @@
             const locBtn = document.getElementById('loc-btn');
             if (locBtn) {
                 if (userLat && userLon) {
-                    locBtn.textContent = t('loc_done');
-                    locBtn.classList.add('done');
+                    setLocBtnState(true, t('loc_done'));
                 } else {
-                    locBtn.textContent = t('loc_btn');
-                    locBtn.classList.remove('done');
+                    setLocBtnState(false, t('loc_btn'));
                 }
             }
 
@@ -1806,6 +1810,24 @@
         // ==========================================
         // FAST, RELIABLE, DYNAMIC LOCATION SYSTEM
         // ==========================================
+        function setLocBtnState(isDone, labelText) {
+            const btn = document.getElementById('loc-btn');
+            if (!btn) return;
+            const icon = isDone
+                ? `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`
+                : `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>`;
+            btn.innerHTML = `${icon} <span id="lbl-loc-btn">${labelText}</span>`;
+            btn.classList.toggle('done', Boolean(isDone));
+        }
+
+        function setLocStatusAddress(addrText) {
+            const status = document.getElementById('loc-status');
+            if (!status) return;
+            const safe = String(addrText || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            status.innerHTML = `<span style="display:inline-flex;align-items:center;gap:4px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg><span>${safe}</span></span>`;
+            status.style.color = '#066B32';
+        }
+
         async function reverseGeocode(lat, lon, forceUpdate = false) {
             try {
                 const res = await fetch(`/api/reverse_geocode?lat=${lat}&lon=${lon}&lang=${encodeURIComponent(currentLang || 'uz')}`);
@@ -1817,11 +1839,7 @@
                         addrInput.value = cleanAddr;
                         localStorage.setItem('user_address', cleanAddr);
                     }
-                    const status = document.getElementById('loc-status');
-                    if (status) {
-                        status.innerText = `📍 ${cleanAddr}`;
-                        status.style.color = '#10B981';
-                    }
+                    setLocStatusAddress(cleanAddr);
                 }
             } catch(e) {
                 console.log("Reverse geocode note:", e);
@@ -1845,12 +1863,8 @@
             localStorage.setItem('user_lon', String(lon));
             localStorage.setItem('user_loc_time', String(Date.now()));
 
-            const btn = document.getElementById('loc-btn');
             const status = document.getElementById('loc-status');
-            if (btn) {
-                btn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="vertical-align: middle; margin-right: 3px;"><polyline points="20 6 9 17 4 12"></polyline></svg> ${t('loc_done')}`;
-                btn.classList.add('done');
-            }
+            setLocBtnState(true, t('loc_done'));
             if (status) {
                 status.innerText = `GPS: ${userLat.toFixed(5)}, ${userLon.toFixed(5)}`;
             }
@@ -1882,11 +1896,7 @@
                     if (addrInput && !addrInput.value) {
                         addrInput.value = cachedAddr;
                     }
-                    const status = document.getElementById('loc-status');
-                    if (status) {
-                        status.innerText = `📍 ${cachedAddr}`;
-                        status.style.color = '#10B981';
-                    }
+                    setLocStatusAddress(cachedAddr);
                 }
                 if (cachedLat && cachedLon && !userLat) {
                     userLat = parseFloat(cachedLat);
@@ -1920,7 +1930,7 @@
         function getLocation(isSilent = false) {
             const btn = document.getElementById('loc-btn');
             if (!isSilent && btn) {
-                btn.innerText = (currentLang === 'ru' ? 'Определяем...' : (currentLang === 'en' ? 'Detecting...' : 'Aniqlanmoqda...'));
+                setLocBtnState(false, currentLang === 'ru' ? 'Определяем...' : (currentLang === 'en' ? 'Detecting...' : 'Aniqlanmoqda...'));
             }
 
             let foundLocation = false;
@@ -1960,7 +1970,7 @@
                             (err2) => {
                                 console.log("GPS fetch error:", err2);
                                 if (!isSilent && btn && !foundLocation) {
-                                    btn.innerText = t('loc_btn');
+                                    setLocBtnState(false, t('loc_btn'));
                                 }
                             },
                             { enableHighAccuracy: false, timeout: 5000, maximumAge: 0 }
@@ -1970,7 +1980,7 @@
                 );
             } else {
                 if (!isSilent && btn && !foundLocation) {
-                    btn.innerText = t('loc_btn');
+                    setLocBtnState(false, t('loc_btn'));
                 }
             }
         }
@@ -2305,7 +2315,7 @@
             }
 
             const btn = document.getElementById('btn-apply-promo');
-            if (btn) btn.innerText = '⏳ ...';
+            if (btn) btn.innerText = 'Tekshirilmoqda...';
 
             try {
                 const res = await fetch('/api/validate_promocode', {
@@ -2503,7 +2513,7 @@
 
             if (selectedPayment === 'Karta') {
                 if (receiptInput && receiptInput.files && receiptInput.files.length > 0) {
-                    btn.innerText = "⏳ Chek yuklanmoqda...";
+                    btn.innerText = "Chek yuklanmoqda...";
                     try {
                         receiptBase64 = await compressAndGetBase64(receiptInput.files[0]);
                     } catch(e) {
@@ -2521,7 +2531,7 @@
                 }
             }
 
-            btn.innerText = "⏳ ...";
+            btn.innerText = "Yuborilmoqda...";
 
             const orderItems = Object.values(cart).map(c => ({ id: c.item.id, qty: c.qty, price: c.item.price }));
             const userId = getTelegramUserId();

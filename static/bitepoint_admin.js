@@ -515,6 +515,7 @@ const state = {
   posSearch: '',
   posMode: 'ready',         // 'ready' | 'builder'
   menuSubTab: 'ready',      // 'ready' | 'builder'
+  menuSelectedCat: null,
   builderIngredients: [],
   builderDraft: {},         // { [ingredientId]: qty }
   builderSearch: '',
@@ -657,6 +658,8 @@ function showToast(message, type = 'success') {
     ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#10B981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>`
     : type === 'error'
     ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>`
+    : type === 'warning'
+    ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>`
     : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3B82F6" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>`;
 
   const toast = document.createElement('div');
@@ -906,11 +909,11 @@ function initSearchAndFilters() {
     });
   }
 
-  document.querySelectorAll('.tab-btn').forEach(btn => {
+  document.querySelectorAll('#header-filter-tabs .tab-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('#header-filter-tabs .tab-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-      state.orderStatusFilter = btn.dataset.status;
+      state.orderStatusFilter = btn.dataset.status || 'all';
       renderOrdersGrid();
     });
   });
@@ -1177,15 +1180,15 @@ function renderOrdersGrid() {
           </button>
 
           <div class="card-actions-row">
-            <button class="btn-card-secondary" style="flex: 1;" onclick="openOrderDetailsModal(${order.id})">${t('see_details')}</button>
-            <button class="btn-card-secondary" style="padding: 6px 10px; display: inline-flex; align-items: center; justify-content: center;" onclick="printOrderReceipt(${order.id})" title="Chek chiqarish (Printer)">
+            <button type="button" class="btn-card-secondary" style="flex: 1;" onclick="openOrderDetailsModal(${order.id})">${t('see_details')}</button>
+            <button type="button" class="btn-card-secondary" style="padding: 6px 10px; display: inline-flex; align-items: center; justify-content: center;" onclick="printOrderReceipt(${order.id})" title="Chek chiqarish (Printer)">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
             </button>
             ${order.status === 'Kutilmoqda' ? `
-              <button class="btn-card-primary" style="flex: 1;" onclick="quickUpdateStatus(${order.id}, 'Tayyorlanmoqda')">${t('pay_bills')}</button>
+              <button type="button" class="btn-card-primary" style="flex: 1;" onclick="quickUpdateStatus(${order.id}, 'Tayyorlanmoqda')">${t('pay_bills')}</button>
             ` : (order.status === 'Tayyorlanmoqda' || order.status === 'Tasdiqlandi') ? `
-              <button class="btn-card-primary btn-deliver" style="flex: 1; background: linear-gradient(135deg, #10B981, #059669); border: none; color: #fff; font-weight: 700; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25); display: inline-flex; align-items: center; justify-content: center; gap: 6px;" onclick="quickUpdateStatus(${order.id}, 'Tugatildi')">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
+              <button type="button" class="btn-card-primary btn-deliver" style="flex: 1; background: linear-gradient(135deg, #0A8A42, #066B32); border: none; color: #fff; font-weight: 700; box-shadow: 0 4px 12px rgba(6, 107, 50, 0.25); display: inline-flex; align-items: center; justify-content: center; gap: 6px;" onclick="quickUpdateStatus(${order.id}, 'Tugatildi')">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
                 <span>${t('deliver_order')}</span>
               </button>
             ` : ''}
@@ -1312,7 +1315,7 @@ function openOrderDetailsModal(orderId) {
       btnPayNow.style.boxShadow = '0 4px 14px rgba(16, 185, 129, 0.35)';
       btnPayNow.onclick = deliverOrderAndClose;
       btnPayNow.innerHTML = `
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
         <span id="btn-pay-now-text">${t('modal_deliver_now')}</span>
       `;
     } else {
@@ -1511,20 +1514,22 @@ function renderMenuView() {
   const catFilterContainer = document.getElementById('menu-category-filter-pills');
   if (!container) return;
 
-  // Render category filter pills
+  // Render category filter pills (preserving selected category)
   if (catFilterContainer) {
+    const activeCat = state.menuSelectedCat;
     catFilterContainer.innerHTML = `
-      <button class="tab-btn active" onclick="filterMenuByCategory(null, this)">${t('all_categories')}</button>
+      <button type="button" class="tab-btn ${activeCat === null ? 'active' : ''}" onclick="filterMenuByCategory(null, this)">${t('all_categories')}</button>
       ${state.categories.map(c => `
-        <button class="tab-btn" onclick="filterMenuByCategory(${c.id}, this)">${c.name}</button>
+        <button type="button" class="tab-btn ${activeCat === c.id ? 'active' : ''}" onclick="filterMenuByCategory(${c.id}, this)">${getCategoryName(c)}</button>
       `).join('')}
     `;
   }
 
-  renderMenuGridFiltered(null);
+  renderMenuGridFiltered(state.menuSelectedCat);
 }
 
 function filterMenuByCategory(catId, btnElement) {
+  state.menuSelectedCat = catId;
   if (btnElement) {
     document.querySelectorAll('#menu-category-filter-pills .tab-btn').forEach(b => b.classList.remove('active'));
     btnElement.classList.add('active');
@@ -1567,7 +1572,7 @@ function renderMenuGridFiltered(catId) {
     return `
       <div class="menu-card ${!isAvail ? 'out-of-stock' : ''}">
         <div class="menu-img-wrap" style="position: relative;">
-          <img src="${dish.image_url || 'https://via.placeholder.com/300x200?text=No+Photo'}" alt="${dName}" onerror="this.src='https://via.placeholder.com/300x200?text=Food'" style="${!isAvail ? 'filter: grayscale(40%); opacity: 0.82;' : ''}">
+          <img src="${dish.image_url || '/static/uploads/menu/osh.jpg'}" alt="${dName}" onerror="this.src='/static/uploads/menu/osh.jpg'" style="${!isAvail ? 'filter: grayscale(40%); opacity: 0.82;' : ''}">
           <span class="menu-category-tag">${cName}</span>
           ${!isAvail ? `
             <span style="position: absolute; top: 10px; right: 10px; background: #EF4444; color: #FFFFFF; font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,0.4); letter-spacing: 0.5px;">Tugagan</span>
@@ -2051,10 +2056,10 @@ async function toggleDishAvailability(dishId) {
         dish.is_available = data.is_available;
       }
       showToast(
-        data.is_available 
-          ? "Taom yana mavjud (bor) deb belgilandi! ✅" 
-          : "Taom tugagan deb belgilandi! ⛔",
-        data.is_available ? "success" : "info"
+        data.is_available
+          ? "Taom yana mavjud (bor) deb belgilandi!"
+          : "Taom tugagan deb belgilandi!",
+        data.is_available ? "success" : "warning"
       );
       renderMenuView();
       if (state.currentTab === 'pos') {
@@ -2173,7 +2178,7 @@ async function autoTranslateCategory(isExplicit = false) {
   const nameRuEl = document.getElementById('category-name-ru-input');
   const nameEnEl = document.getElementById('category-name-en-input');
   if (nameRuEl && nameEnEl && (isExplicit || !nameRuEl.value || !nameEnEl.value)) {
-    if (isExplicit) showToast("Tarjima qilinmoqda... ⏳", "info");
+    if (isExplicit) showToast("Tarjima qilinmoqda...", "info");
     let ruVal = '';
     let enVal = '';
     try {
@@ -2364,9 +2369,27 @@ async function togglePromoStatus(id) {
     if (data.success) {
       showToast(t('order_status_updated'), "success");
       fetchPromotions();
+    } else {
+      showToast(data.error || "Xatolik yuz berdi", "error");
     }
   } catch (err) {
-    showToast("Error deleting promo", "error");
+    showToast("Server bilan aloqa xatosi", "error");
+  }
+}
+
+async function deletePromo(id) {
+  if (!confirm("Ushbu aksiyani o'chirishni tasdiqlaysizmi?")) return;
+  try {
+    const res = await fetch(`/api/admin/promotion/${id}/delete`, { method: 'POST' });
+    const data = await res.json();
+    if (data.success) {
+      showToast("Aksiya o'chirildi!", "success");
+      fetchPromotions();
+    } else {
+      showToast(data.error || "O'chirishda xatolik", "error");
+    }
+  } catch (err) {
+    showToast("Server bilan aloqa xatosi", "error");
   }
 }
 
@@ -2758,7 +2781,7 @@ function updateBotPreview() {
       .replace(/\{cafe\}/gi, currentCafeName);
     previewTxt.innerText = replaced;
   } else {
-    previewTxt.innerHTML = `☕ <b>${currentCafeName} botiga xush kelibsiz, Shohrux!</b>\n\n🚀 <b>Fast & Fresh Delivery</b> — Mazali taomlar, pissa, burger va ichimliklarni tez fursatda yetkazib beramiz!\n\n👇 Quyidagi tugma orqali menyuni ochib buyurtma berishingiz mumkin:`;
+    previewTxt.innerHTML = `<b>${currentCafeName} botiga xush kelibsiz, Shohrux!</b>\n\n<b>Tez va Sifatli Yetkazib Berish</b> — Eng mazali milliy va parhez taomlarni tez fursatda yetkazib beramiz!\n\nQuyidagi tugma orqali menyuni ochib buyurtma berishingiz mumkin:`;
   }
 }
 
@@ -2796,15 +2819,15 @@ async function handleBotImageUpload(input) {
     if (data.success && data.image_url) {
       const urlInput = document.getElementById('bot-image-url');
       if (urlInput) urlInput.value = data.image_url;
-      if (statusEl) statusEl.innerHTML = '<span style="color:#10B981;">✓ Yuklandi</span>';
+      if (statusEl) statusEl.innerHTML = '<span style="color:#066B32; display:inline-flex; align-items:center; gap:4px; font-weight:600;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg> Yuklandi</span>';
       updateBotPreview();
       showToast("Rasm muvaffaqiyatli yuklandi!", "success");
     } else {
-      if (statusEl) statusEl.innerHTML = '<span style="color:#EF4444;">✗ Xatolik</span>';
+      if (statusEl) statusEl.innerHTML = '<span style="color:#EF4444; display:inline-flex; align-items:center; gap:4px; font-weight:600;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg> Xatolik</span>';
       showToast(data.error || "Rasm yuklashda xatolik", "error");
     }
   } catch (err) {
-    if (statusEl) statusEl.innerHTML = '<span style="color:#EF4444;">✗ Xatolik</span>';
+    if (statusEl) statusEl.innerHTML = '<span style="color:#EF4444; display:inline-flex; align-items:center; gap:4px; font-weight:600;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg> Xatolik</span>';
     showToast("Server bilan aloqa uzildi", "error");
   }
 }
@@ -2876,7 +2899,7 @@ function renderBotCommands(commands) {
       <tr>
         <td colspan="5" style="text-align: center; padding: 32px 16px; color: var(--text-muted);">
           <div style="font-size: 28px; margin-bottom: 8px;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: middle; margin-right: 4px;"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg></div>
-          <div style="font-size: 14px; font-weight: 600; color: #fff;">Hozircha maxsus buyruqlar yo'q</div>
+          <div style="font-size: 14px; font-weight: 600; color: var(--text-main);">Hozircha maxsus buyruqlar yo'q</div>
           <div style="font-size: 12px; margin-top: 4px;">"Yangi Buyruq Qo'shish" tugmasi orqali istalgan /komandani qo'shishingiz mumkin.</div>
         </td>
       </tr>
@@ -2903,7 +2926,7 @@ function renderBotCommands(commands) {
             /${escapeHtml(cmd.command)}
           </span>
         </td>
-        <td style="padding: 12px 14px; color: var(--text-color); font-size: 13px;">
+        <td style="padding: 12px 14px; color: var(--text-main); font-size: 13px;">
           ${escapeHtml(cmd.description || '—')}
         </td>
         <td style="padding: 12px 14px; color: var(--text-muted); font-size: 12px; max-width: 240px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
@@ -2914,10 +2937,12 @@ function renderBotCommands(commands) {
         </td>
         <td style="padding: 12px 14px; text-align: right; white-space: nowrap;">
           <button type="button" class="btn-secondary" onclick="openCommandModal(${cmd.id})" style="padding: 5px 10px; font-size: 12px; margin-right: 6px;">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: middle; margin-right: 4px;"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg> Tahrirlash
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+            <span>Tahrirlash</span>
           </button>
-          <button type="button" class="btn-secondary" onclick="deleteCommand(${cmd.id}, '${escapeHtml(cmd.command)}')" style="padding: 5px 10px; font-size: 12px; color: #ef4444; border-color: rgba(239, 68, 68, 0.3);">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: middle; margin-right: 4px;"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg> O'chirish
+          <button type="button" class="btn-secondary" onclick="deleteCommand(${cmd.id})" style="padding: 5px 10px; font-size: 12px; color: #ef4444; border-color: rgba(239, 68, 68, 0.35);">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+            <span>O'chirish</span>
           </button>
         </td>
       </tr>
@@ -2940,7 +2965,7 @@ function openCommandModal(cmdId = null) {
   if (cmdId) {
     const cmd = cachedBotCommands.find(c => c.id === cmdId);
     if (cmd) {
-      if (title) title.textContent = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: middle; margin-right: 4px;"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg> /${cmd.command} Buyrug'ini Tahrirlash`;
+      if (title) title.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: middle; margin-right: 6px;"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg><span>/${escapeHtml(cmd.command)} Buyrug'ini Tahrirlash</span>`;
       if (idInput) idInput.value = cmd.id;
       if (nameInput) nameInput.value = cmd.command;
       if (descInput) descInput.value = cmd.description || '';
@@ -2993,14 +3018,14 @@ async function handleCommandImageUpload(input) {
     if (data.success && data.image_url) {
       const urlInput = document.getElementById('cmd-image-url');
       if (urlInput) urlInput.value = data.image_url;
-      if (statusEl) statusEl.innerHTML = '<span style="color:#10B981;">✓ Yuklandi</span>';
+      if (statusEl) statusEl.innerHTML = '<span style="color:#066B32; display:inline-flex; align-items:center; gap:4px; font-weight:600;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg> Yuklandi</span>';
       showToast("Rasm muvaffaqiyatli yuklandi!", "success");
     } else {
-      if (statusEl) statusEl.innerHTML = '<span style="color:#EF4444;">✗ Xato</span>';
+      if (statusEl) statusEl.innerHTML = '<span style="color:#EF4444; display:inline-flex; align-items:center; gap:4px; font-weight:600;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg> Xato</span>';
       showToast(data.error || "Rasm yuklashda xatolik", "error");
     }
   } catch (err) {
-    if (statusEl) statusEl.innerHTML = '<span style="color:#EF4444;">✗ Xato</span>';
+    if (statusEl) statusEl.innerHTML = '<span style="color:#EF4444; display:inline-flex; align-items:center; gap:4px; font-weight:600;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg> Xato</span>';
     showToast("Server bilan aloqa uzildi", "error");
   }
 }
@@ -3050,7 +3075,9 @@ async function saveCommand() {
 }
 
 async function deleteCommand(id, cmdName) {
-  if (!confirm(`Haqiqatan ham /${cmdName} buyrug'ini o'chirmoqchimisiz?`)) {
+  const found = (cachedBotCommands || []).find(c => c.id === id);
+  const label = cmdName || (found ? found.command : String(id));
+  if (!confirm(`Haqiqatan ham /${label} buyrug'ini o'chirmoqchimisiz?`)) {
     return;
   }
 
@@ -3060,7 +3087,7 @@ async function deleteCommand(id, cmdName) {
     });
     const data = await res.json();
     if (data.success) {
-      showToast(`/${cmdName} buyrug'i o'chirildi!`, "success");
+      showToast(`/${label} buyrug'i o'chirildi!`, "success");
       fetchBotCommands();
     } else {
       showToast(data.error || "O'chirishda xatolik", "error");
@@ -3308,7 +3335,7 @@ function addBuiltDishToPosCart() {
 
   updatePosCartUI();
   clearPosBuilder();
-  showToast(`${baseTitle} savatga qo'shildi! 🍽️`, "success");
+  showToast(`${baseTitle} savatga qo'shildi!`, "success");
 }
 
 function renderPosCategories() {
@@ -3367,14 +3394,14 @@ function renderPosMenuGrid() {
     const dName = getDishName(dish);
     const inCart = state.posCart[dish.id];
     const qty = inCart ? inCart.qty : 0;
-    const imgUrl = dish.image_url || '/static/placeholder_food.png';
+    const imgUrl = dish.image_url || '/static/uploads/menu/osh.jpg';
     const isAvail = dish.is_available !== false;
     const cardClass = `pos-dish-card${qty > 0 ? ' in-cart' : ''}${!isAvail ? ' unavailable' : ''}`;
     const cardClick = isAvail ? `posAddToCart(${dish.id})` : `showToast('Bu taom hozirda tugagan!', 'warning')`;
 
     return `
       <div class="${cardClass}" id="pos-card-${dish.id}" onclick="${cardClick}">
-        <img src="${imgUrl}" class="pos-dish-img" alt="${dName}" onerror="this.src='/static/placeholder_food.png'" style="${!isAvail ? 'filter: grayscale(40%); opacity: 0.82;' : ''}">
+        <img src="${imgUrl}" class="pos-dish-img" alt="${dName}" onerror="this.src='/static/uploads/menu/osh.jpg'" style="${!isAvail ? 'filter: grayscale(40%); opacity: 0.82;' : ''}">
         ${!isAvail ? `<span class="pos-dish-soldout-tag">Tugagan</span>` : ''}
         <div class="pos-dish-body">
           <div>
@@ -3701,7 +3728,7 @@ async function submitPosOrder(e) {
   const origBtnText = btn ? btn.innerHTML : '';
   if (btn) {
     btn.disabled = true;
-    btn.innerText = "⏳ Saqlanmoqda...";
+    btn.innerHTML = `<svg class="spin-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg><span>Saqlanmoqda...</span>`;
   }
 
   try {
@@ -3729,7 +3756,7 @@ async function submitPosOrder(e) {
     }
 
     if (res.ok && data.success && data.order) {
-      showToast("Buyurtma muvaffaqiyatli saqlandi! 🧾", "success");
+      showToast("Buyurtma muvaffaqiyatli saqlandi!", "success");
       closePosCheckoutModal();
 
       // Clear pos inputs
@@ -3781,13 +3808,19 @@ function openPrintReceiptModal(order) {
   preview.innerHTML = `
     <div style="display: flex; flex-direction: column; align-items: center; gap: 16px;">
       <div>
-        <div style="text-align: center; color: #86EFAC; font-size: 12px; font-weight: 700; margin-bottom: 6px;">🍳 OSHXONA CHEKI (1-NUSXA)</div>
+        <div style="display: flex; align-items: center; justify-content: center; gap: 6px; color: #86EFAC; font-size: 12px; font-weight: 700; margin-bottom: 6px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
+          <span>OSHXONA CHEKI (1-NUSXA)</span>
+        </div>
         <div class="thermal-paper-slip font-${curFont} ${densityClass}">
           ${kitchenHtml}
         </div>
       </div>
       <div>
-        <div style="text-align: center; color: #10B981; font-size: 12px; font-weight: 700; margin-bottom: 6px;">🧾 MIJOZ CHEKI (2-NUSXA)</div>
+        <div style="display: flex; align-items: center; justify-content: center; gap: 6px; color: #10B981; font-size: 12px; font-weight: 700; margin-bottom: 6px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><line x1="8" y1="7" x2="16" y2="7"/><line x1="8" y1="11" x2="16" y2="11"/><line x1="8" y1="15" x2="12" y2="15"/></svg>
+          <span>MIJOZ CHEKI (2-NUSXA)</span>
+        </div>
         <div class="thermal-paper-slip font-${curFont} ${densityClass}">
           ${customerHtml}
         </div>
@@ -3862,7 +3895,7 @@ function generateKitchenTicketHtml(order) {
       <span>${totalDishes} ta</span>
     </div>
     ${order.comment ? `
-      <div class="thermal-comment-box">⚠️ IZOH: ${order.comment}</div>
+      <div class="thermal-comment-box">IZOH: ${order.comment}</div>
     ` : ''}
     <div class="thermal-footer-note">*** TAYYORLASH UCHUN ***</div>
   `;
@@ -3930,7 +3963,7 @@ function printThermalReceipt(which = 'both') {
   if (which === 'both') {
     printContent = `
       <div class="thermal-paper-slip font-${curFont} ${densityClass}" style="box-shadow: none; margin: 0 auto 4px; width: 100%;">${kitchenHtml}</div>
-      <div class="thermal-cut-mark">✂ - - - - - - - - - - - - - - - - ✂</div>
+      <div class="thermal-cut-mark">- - - - - - - - - - - - - - - - - -</div>
       <div class="receipt-page-break"></div>
       <div class="thermal-paper-slip font-${curFont} ${densityClass}" style="box-shadow: none; margin: 0 auto; width: 100%;">${customerHtml}</div>
     `;
@@ -3949,7 +3982,7 @@ function printThermalReceipt(which = 'both') {
 
 async function printOrderReceipt(orderId) {
   try {
-    showToast("Chek tayyorlanmoqda... ⏳", "info");
+    showToast("Chek tayyorlanmoqda...", "info");
     const res = await fetch(`/api/admin/orders/${orderId}/receipt`);
     const data = await res.json();
     if (data.success && data.order) {
@@ -3991,11 +4024,11 @@ function shareOrderToTelegram(orderId) {
   // Payment text
   let paymentText = '';
   if (order.payment_method === 'Karta') {
-    paymentText = '💳 Karta (Oldindan to\'langan ✅)';
+    paymentText = "Karta (Oldindan to'langan)";
   } else if (order.payment_method === 'Qarz') {
-    paymentText = '⚠️ Nasiya / Qarz';
+    paymentText = "Nasiya / Qarz";
   } else {
-    paymentText = `💵 Naqd (${formatPrice(order.total_amount)} mijozdan olinadi 💰)`;
+    paymentText = `Naqd (${formatPrice(order.total_amount)} mijozdan olinadi)`;
   }
 
   // Location / coordinates
@@ -4003,28 +4036,28 @@ function shareOrderToTelegram(orderId) {
   let mapUrl = '';
   if (order.latitude && order.longitude && Number(order.latitude) !== 0 && Number(order.longitude) !== 0) {
     mapUrl = `https://maps.google.com/?q=${order.latitude},${order.longitude}`;
-    locationLine = `\n🗺️ Lokatsiya (Xarita):\n${mapUrl}`;
+    locationLine = `\nLokatsiya (Xarita):\n${mapUrl}`;
   }
 
-  const promoLine = order.promocode ? `\n🎟️ Promokod: ${order.promocode}` : '';
+  const promoLine = order.promocode ? `\nPromokod: ${order.promocode}` : '';
   const customerPhone = order.user_phone || 'Kiritilmagan';
   const addressVal = order.address ? order.address : 'Ko\'rsatilmagan';
   const timeVal = `${order.created_time || ''} (${order.created_date || 'Bugun'})`;
 
   const shareText = 
-`📦 BUYURTMA #${orderNum} (${restName})
-━━━━━━━━━━━━━━━━━━
-👤 Mijoz: ${customerPhone}
-📍 Manzil: ${addressVal}${locationLine}
-💳 To'lov: ${paymentText}${promoLine}
+`BUYURTMA #${orderNum} (${restName})
+------------------
+Mijoz: ${customerPhone}
+Manzil: ${addressVal}${locationLine}
+To'lov: ${paymentText}${promoLine}
 
-🛒 Buyurtma tarkibi:
+Buyurtma tarkibi:
 ${itemsText}
 
-💰 Jami summa: ${formatPrice(order.total_amount)}
-🕒 Vaqt: ${timeVal}
-━━━━━━━━━━━━━━━━━━
-🚕 Taksi / Kuryer uchun yetkazib berish ma'lumoti`;
+Jami summa: ${formatPrice(order.total_amount)}
+Vaqt: ${timeVal}
+------------------
+Taksi / Kuryer uchun yetkazib berish ma'lumoti`;
 
   // Copy to clipboard
   if (navigator && navigator.clipboard && navigator.clipboard.writeText) {
@@ -4034,7 +4067,7 @@ ${itemsText}
   // Open Telegram share dialog
   const telegramUrl = `https://t.me/share/url?url=${encodeURIComponent(mapUrl || '')}&text=${encodeURIComponent(shareText)}`;
   window.open(telegramUrl, '_blank');
-  showToast("Telegram ulashish oynasi ochildi! 🚀", "success");
+  showToast("Telegram ulashish oynasi ochildi!", "success");
 }
 
 function shareSelectedOrderToTelegram() {
