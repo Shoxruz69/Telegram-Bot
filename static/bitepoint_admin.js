@@ -2873,32 +2873,31 @@ function renderPosMenuGrid() {
     const qty = inCart ? inCart.qty : 0;
     const imgUrl = dish.image_url || '/static/placeholder_food.png';
     const isAvail = dish.is_available !== false;
+    const cardClass = `pos-dish-card${qty > 0 ? ' in-cart' : ''}${!isAvail ? ' unavailable' : ''}`;
+    const cardClick = isAvail ? `posAddToCart(${dish.id})` : `showToast('Bu taom hozirda tugagan!', 'warning')`;
 
     return `
-      <div class="pos-dish-card" id="pos-card-${dish.id}" style="position: relative;">
+      <div class="${cardClass}" id="pos-card-${dish.id}" onclick="${cardClick}">
         <img src="${imgUrl}" class="pos-dish-img" alt="${dName}" onerror="this.src='/static/placeholder_food.png'" style="${!isAvail ? 'filter: grayscale(40%); opacity: 0.82;' : ''}">
-        ${!isAvail ? `<span style="position: absolute; top: 18px; right: 18px; background: #EF4444; color: #fff; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 4px; box-shadow: 0 2px 6px rgba(0,0,0,0.5);">Tugagan</span>` : ''}
-        <div style="flex: 1; display: flex; flex-direction: column; justify-content: space-between;">
+        ${!isAvail ? `<span class="pos-dish-soldout-tag">Tugagan</span>` : ''}
+        <div class="pos-dish-body">
           <div>
             <div class="pos-dish-title" title="${dName}" style="${!isAvail ? 'color: var(--text-muted);' : ''}">${dName}</div>
-            <div class="pos-dish-price" style="margin-top: 4px;">${formatPrice(dish.price)}</div>
+            <div class="pos-dish-price">${formatPrice(dish.price)}</div>
           </div>
-          <div style="margin-top: 10px;">
+          <div class="pos-dish-footer">
             ${!isAvail ? `
-              <div style="width: 100%; text-align: center; color: #EF4444; font-size: 12px; font-weight: 800; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.35); padding: 7px; border-radius: 8px;">
-                Tugagan
-              </div>
+              <div class="pos-dish-qty-bar unavailable">Tugagan</div>
             ` : qty > 0 ? `
-              <div class="pos-stepper">
-                <button type="button" class="pos-stepper-btn" onclick="posRemoveFromCart(${dish.id})">−</button>
-                <span class="pos-stepper-val">${qty}</span>
-                <button type="button" class="pos-stepper-btn" onclick="posAddToCart(${dish.id})">+</button>
+              <div class="pos-dish-qty-bar active">
+                <button type="button" class="pos-qty-dec-btn" onclick="event.stopPropagation(); posRemoveFromCart(${dish.id})" title="Kamaytirish">−</button>
+                <span class="pos-qty-count">${qty} ta</span>
+                <span class="pos-qty-spacer"></span>
               </div>
             ` : `
-              <button type="button" class="pos-add-btn" onclick="posAddToCart(${dish.id})">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                <span>Qo'shish</span>
-              </button>
+              <div class="pos-dish-qty-bar empty">
+                <span class="pos-qty-zero">0 ta</span>
+              </div>
             `}
           </div>
         </div>
@@ -3140,6 +3139,12 @@ async function submitPosOrder(e) {
   }
 }
 
+function getReceiptDensityClass(itemsCount) {
+  if (itemsCount >= 18) return 'thermal-ultra-compact';
+  if (itemsCount >= 10) return 'thermal-compact';
+  return '';
+}
+
 function openPrintReceiptModal(order) {
   state.currentReceiptOrder = order;
   const modal = document.getElementById('print-receipt-modal-overlay');
@@ -3149,20 +3154,21 @@ function openPrintReceiptModal(order) {
   const curFont = state.receiptFont || localStorage.getItem('bitepoint_receipt_font') || 'bosma';
   state.receiptFont = curFont;
 
+  const densityClass = getReceiptDensityClass((order.items || []).length);
   const kitchenHtml = generateKitchenTicketHtml(order);
   const customerHtml = generateCustomerReceiptHtml(order);
 
   preview.innerHTML = `
-    <div style="display: flex; flex-direction: column; align-items: center; gap: 20px;">
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 16px;">
       <div>
         <div style="text-align: center; color: #F59E0B; font-size: 12px; font-weight: 700; margin-bottom: 6px;">🍳 OSHXONA CHEKI (1-NUSXA)</div>
-        <div class="thermal-paper-slip font-${curFont}">
+        <div class="thermal-paper-slip font-${curFont} ${densityClass}">
           ${kitchenHtml}
         </div>
       </div>
       <div>
         <div style="text-align: center; color: #10B981; font-size: 12px; font-weight: 700; margin-bottom: 6px;">🧾 MIJOZ CHEKI (2-NUSXA)</div>
-        <div class="thermal-paper-slip font-${curFont}">
+        <div class="thermal-paper-slip font-${curFont} ${densityClass}">
           ${customerHtml}
         </div>
       </div>
@@ -3207,44 +3213,38 @@ function generateKitchenTicketHtml(order) {
   items.forEach(it => { totalDishes += (it.quantity || 1); });
 
   return `
-    <div class="thermal-slip-title">🔥 OSHXONA CHEKI 🔥</div>
-    <div class="thermal-divider-double"></div>
-    <div style="display: flex; justify-content: space-between; align-items: baseline; font-weight: 900; margin-bottom: 4px;">
-      <span style="font-size: 14px;">BUYURTMA №:</span>
-      <span style="font-size: 20px; letter-spacing: 0.5px;">#${order.daily_id || order.id}</span>
+    <div class="thermal-header-row">
+      <span class="thermal-slip-title">OSHXONA CHEKI</span>
+      <span class="thermal-order-num">#${order.daily_id || order.id}</span>
     </div>
-    <div style="font-size: 12px; line-height: 1.4;">
-      <div><b>Sana:</b> ${order.date_str} &nbsp;|&nbsp; <b>Vaqt:</b> ${order.time_str}</div>
-      <div><b>Turi:</b> ${order.order_type || 'Yetkazib berish'}</div>
-      <div><b>Mijoz:</b> <b>${order.customer_name || 'Mijoz'}</b></div>
-      <div><b>Tel:</b> ${order.phone || '—'}</div>
-      ${order.address ? `<div><b>Manzil:</b> ${order.address}</div>` : ''}
+    <div class="thermal-divider-double"></div>
+    <div class="thermal-meta">
+      <div><b>${order.date_str} ${order.time_str}</b> | ${order.order_type || 'Yetkazib berish'}</div>
+      <div><b>Mijoz:</b> ${order.customer_name || 'Mijoz'} (${order.phone || '—'})</div>
+      ${order.address ? `<div class="thermal-addr"><b>Manzil:</b> ${order.address}</div>` : ''}
     </div>
     <div class="thermal-divider"></div>
-    <div style="display: flex; justify-content: space-between; font-weight: 900; font-size: 13px; border-bottom: 2px solid #000; padding-bottom: 4px;">
+    <div class="thermal-col-head">
       <span>TAOM NOMI</span>
       <span>SONI</span>
     </div>
-    <div style="padding-top: 6px;">
+    <div class="thermal-items-list">
       ${items.map((it, idx) => `
-        <div style="display: flex; justify-content: space-between; align-items: center; font-size: 14.5px; font-weight: 800; margin-bottom: 6px; padding-bottom: 4px; border-bottom: 1px dotted #ccc;">
-          <span>${idx + 1}. ${it.name}</span>
-          <span style="font-size: 15px; font-weight: 900; background: #000; color: #fff !important; padding: 1px 7px; border-radius: 4px; white-space: nowrap;">x ${it.quantity}</span>
+        <div class="thermal-item-row kitchen-row">
+          <span class="thermal-item-name">${idx + 1}. ${it.name}</span>
+          <span class="thermal-qty-badge">x${it.quantity}</span>
         </div>
       `).join('')}
     </div>
     <div class="thermal-divider"></div>
-    <div style="display: flex; justify-content: space-between; font-weight: 900; font-size: 14.5px;">
+    <div class="thermal-total-row">
       <span>JAMI TAOMLAR:</span>
       <span>${totalDishes} ta</span>
     </div>
     ${order.comment ? `
-      <div style="border: 2px dashed #000; padding: 6px 8px; margin: 10px 0 6px; font-weight: 800; font-size: 13px; background: #fafafa;">
-        ⚠️ IZOH: ${order.comment}
-      </div>
+      <div class="thermal-comment-box">⚠️ IZOH: ${order.comment}</div>
     ` : ''}
-    <div class="thermal-divider-double"></div>
-    <div style="text-align: center; font-weight: 900; font-size: 12px; letter-spacing: 1px;">*** TAYYORLASH UCHUN ***</div>
+    <div class="thermal-footer-note">*** TAYYORLASH UCHUN ***</div>
   `;
 }
 
@@ -3254,53 +3254,41 @@ function generateCustomerReceiptHtml(order) {
   items.forEach(it => { totalDishes += (it.quantity || 1); });
 
   return `
-    <div class="thermal-slip-title">${order.restaurant_name || 'CITY MILLIY TAOMLAR'}</div>
-    ${order.restaurant_phone ? `<div class="thermal-slip-sub">📞 Tel: ${order.restaurant_phone}</div>` : ''}
-    <div class="thermal-divider-double"></div>
-    <div style="display: flex; justify-content: space-between; align-items: baseline; font-weight: 900; margin-bottom: 4px;">
-      <span style="font-size: 13.5px;">BUYURTMA №:</span>
-      <span style="font-size: 19px; letter-spacing: 0.5px;">#${order.daily_id || order.id}</span>
+    <div class="thermal-header-row">
+      <span class="thermal-slip-title">${order.restaurant_name || 'CITY MILLIY TAOMLAR'}</span>
+      <span class="thermal-order-num">#${order.daily_id || order.id}</span>
     </div>
-    <div style="font-size: 12px; line-height: 1.4;">
-      <div><b>Sana:</b> ${order.date_str} &nbsp;|&nbsp; <b>Vaqt:</b> ${order.time_str}</div>
-      <div><b>Turi:</b> ${order.order_type || 'Yetkazib berish'}</div>
+    ${order.restaurant_phone ? `<div class="thermal-slip-sub">Tel: ${order.restaurant_phone}</div>` : ''}
+    <div class="thermal-divider-double"></div>
+    <div class="thermal-meta">
+      <div><b>${order.date_str} ${order.time_str}</b> | ${order.order_type || 'Yetkazib berish'} | <b>${order.payment_method || 'Naqd'}</b></div>
       <div><b>Mijoz:</b> ${order.customer_name || 'Mijoz'} (${order.phone || '—'})</div>
-      ${order.address ? `<div><b>Manzil:</b> ${order.address}</div>` : ''}
-      <div><b>To'lov turi:</b> <b>${order.payment_method || 'Naqd'}</b></div>
+      ${order.address ? `<div class="thermal-addr"><b>Manzil:</b> ${order.address}</div>` : ''}
     </div>
     <div class="thermal-divider"></div>
-    <div style="display: flex; justify-content: space-between; font-weight: 900; font-size: 13px; border-bottom: 2px solid #000; padding-bottom: 4px;">
-      <span>MAHSULOT</span>
-      <span>JAMI</span>
+    <div class="thermal-col-head customer-cols">
+      <span class="col-name">TAOM</span>
+      <span class="col-qty">SONI</span>
+      <span class="col-sum">SUMMA</span>
     </div>
-    <div style="padding-top: 6px;">
-      ${items.map(it => {
+    <div class="thermal-items-list">
+      ${items.map((it, idx) => {
         const sub = (it.price || 0) * (it.quantity || 1);
         return `
-          <div style="margin-bottom: 6px; padding-bottom: 4px; border-bottom: 1px dotted #ccc;">
-            <div style="font-weight: 800; font-size: 14px;">${it.name}</div>
-            <div style="display: flex; justify-content: space-between; font-size: 12px; padding-left: 6px; color: #222;">
-              <span>${it.quantity} dona x ${(it.price || 0).toLocaleString()}</span>
-              <span style="font-weight: 800; font-size: 13px;">${sub.toLocaleString()} so'm</span>
-            </div>
+          <div class="thermal-item-row customer-row">
+            <span class="thermal-item-name">${idx + 1}. ${it.name}</span>
+            <span class="thermal-item-qty">${it.quantity}x</span>
+            <span class="thermal-item-sum">${sub.toLocaleString()}</span>
           </div>
         `;
       }).join('')}
     </div>
     <div class="thermal-divider"></div>
-    <div style="display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 700;">
-      <span>Taomlar soni:</span>
-      <span>${totalDishes} ta</span>
-    </div>
-    <div style="display: flex; justify-content: space-between; font-size: 16.5px; font-weight: 900; margin: 6px 0; padding: 6px 0; border-top: 2px solid #000; border-bottom: 2px solid #000;">
-      <span>JAMI TO'LOV:</span>
+    <div class="thermal-grand-total">
+      <span>JAMI (${totalDishes} ta):</span>
       <span>${(order.total_amount || 0).toLocaleString()} so'm</span>
     </div>
-    <div class="thermal-divider-double"></div>
-    <div style="text-align: center; font-size: 12px; line-height: 1.45; font-weight: 600;">
-      Xaridingiz uchun rahmat!<br>
-      <b style="font-size: 13px;">Yoqimli ishtaha!</b>
-    </div>
+    <div class="thermal-footer-note">Xaridingiz uchun rahmat! Yoqimli ishtaha!</div>
   `;
 }
 
@@ -3314,21 +3302,22 @@ function printThermalReceipt(which = 'both') {
   if (!printArea) return;
 
   const curFont = state.receiptFont || localStorage.getItem('bitepoint_receipt_font') || 'bosma';
+  const densityClass = getReceiptDensityClass((order.items || []).length);
   const kitchenHtml = generateKitchenTicketHtml(order);
   const customerHtml = generateCustomerReceiptHtml(order);
 
   let printContent = '';
   if (which === 'both') {
     printContent = `
-      <div class="thermal-paper-slip font-${curFont}" style="box-shadow: none; margin: 0 auto 10px; width: 100%;">${kitchenHtml}</div>
+      <div class="thermal-paper-slip font-${curFont} ${densityClass}" style="box-shadow: none; margin: 0 auto 4px; width: 100%;">${kitchenHtml}</div>
       <div class="thermal-cut-mark">✂ - - - - - - - - - - - - - - - - ✂</div>
       <div class="receipt-page-break"></div>
-      <div class="thermal-paper-slip font-${curFont}" style="box-shadow: none; margin: 0 auto; width: 100%;">${customerHtml}</div>
+      <div class="thermal-paper-slip font-${curFont} ${densityClass}" style="box-shadow: none; margin: 0 auto; width: 100%;">${customerHtml}</div>
     `;
   } else if (which === 'kitchen') {
-    printContent = `<div class="thermal-paper-slip font-${curFont}" style="box-shadow: none; margin: 0 auto; width: 100%;">${kitchenHtml}</div>`;
+    printContent = `<div class="thermal-paper-slip font-${curFont} ${densityClass}" style="box-shadow: none; margin: 0 auto; width: 100%;">${kitchenHtml}</div>`;
   } else if (which === 'customer') {
-    printContent = `<div class="thermal-paper-slip font-${curFont}" style="box-shadow: none; margin: 0 auto; width: 100%;">${customerHtml}</div>`;
+    printContent = `<div class="thermal-paper-slip font-${curFont} ${densityClass}" style="box-shadow: none; margin: 0 auto; width: 100%;">${customerHtml}</div>`;
   }
 
   printArea.innerHTML = printContent;
