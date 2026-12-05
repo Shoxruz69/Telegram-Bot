@@ -510,9 +510,14 @@ const state = {
   lastKnownOrderCount: 0,
   pollTimer: null,
   expandedOrders: new Set(),
-  posCart: {},              // { [dishId]: { dish, qty } }
+  posCart: {},              // { [key]: { dish, qty, customPrice?, isCustom? } }
   posSelectedCat: null,
   posSearch: '',
+  posMode: 'ready',         // 'ready' | 'builder'
+  menuSubTab: 'ready',      // 'ready' | 'builder'
+  builderIngredients: [],
+  builderDraft: {},         // { [ingredientId]: qty }
+  builderSearch: '',
   posOrderType: 'Yetkazib berish',
   posPaymentMethod: 'Naqd',
   currentReceiptOrder: null
@@ -842,9 +847,7 @@ function switchTab(tab) {
     titleEl.textContent = t('menu_management_title');
     filterTabs.style.display = 'none';
     actionBtn.style.display = 'flex';
-    actionBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg> <span>${t('add_dish')}</span>`;
-    actionBtn.onclick = () => openDishModal();
-    renderMenuView();
+    switchMenuSubTab(state.menuSubTab || 'ready');
   } else if (tab === 'categories') {
     titleEl.textContent = t('categories_title');
     filterTabs.style.display = 'none';
@@ -885,10 +888,19 @@ function initSearchAndFilters() {
       if (state.currentTab === 'orders') {
         renderOrdersGrid();
       } else if (state.currentTab === 'menu') {
-        renderMenuView();
+        if (state.menuSubTab === 'builder') {
+          renderIngredientsMenuView();
+        } else {
+          renderMenuView();
+        }
       } else if (state.currentTab === 'pos') {
-        state.posSearch = state.searchQuery;
-        renderPosMenuGrid();
+        if (state.posMode === 'builder') {
+          state.builderSearch = state.searchQuery;
+          renderPosBuilderGrid();
+        } else {
+          state.posSearch = state.searchQuery;
+          renderPosMenuGrid();
+        }
       }
     });
   }
@@ -1369,18 +1381,128 @@ function closeReceiptModal() {
 
 async function fetchMenuAndCategories() {
   try {
-    const [resMenu, resCat] = await Promise.all([
+    const [resMenu, resCat, resIng] = await Promise.all([
       fetch('/api/admin/menu'),
-      fetch('/api/admin/categories')
+      fetch('/api/admin/categories'),
+      fetch('/api/admin/ingredients')
     ]);
     const menuData = await resMenu.json();
     const catData = await resCat.json();
+    const ingData = await resIng.json();
 
     if (menuData.success) state.menuItems = menuData.menu || [];
     if (catData.success) state.categories = catData.categories || [];
+    if (ingData.success) state.builderIngredients = ingData.ingredients || [];
   } catch (err) {
     console.error("Error fetching menu/categories:", err);
   }
+}
+
+async function fetchBuilderIngredients() {
+  try {
+    const res = await fetch('/api/admin/ingredients');
+    const data = await res.json();
+    if (data.success) {
+      state.builderIngredients = data.ingredients || [];
+    }
+  } catch (err) {
+    console.error("Error fetching builder ingredients:", err);
+  }
+}
+
+function switchMenuSubTab(subTab) {
+  state.menuSubTab = subTab === 'builder' ? 'builder' : 'ready';
+  const btnReady = document.getElementById('menu-subtab-ready');
+  const btnBuilder = document.getElementById('menu-subtab-builder');
+  const secReady = document.getElementById('menu-ready-section');
+  const secBuilder = document.getElementById('menu-builder-section');
+  const actionBtn = document.getElementById('header-action-btn');
+
+  if (btnReady) btnReady.classList.toggle('active', state.menuSubTab === 'ready');
+  if (btnBuilder) btnBuilder.classList.toggle('active', state.menuSubTab === 'builder');
+  if (secReady) secReady.style.display = state.menuSubTab === 'ready' ? 'block' : 'none';
+  if (secBuilder) secBuilder.style.display = state.menuSubTab === 'builder' ? 'block' : 'none';
+
+  if (actionBtn && state.currentTab === 'menu') {
+    const label = state.menuSubTab === 'builder' ? "Yangi masalliq" : t('add_dish');
+    actionBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg> <span>${label}</span>`;
+    actionBtn.onclick = () => openDishModal(null, state.menuSubTab);
+  }
+
+  if (state.menuSubTab === 'builder') {
+    if (!state.builderIngredients || state.builderIngredients.length === 0) {
+      fetchBuilderIngredients().then(() => renderIngredientsMenuView());
+    } else {
+      renderIngredientsMenuView();
+    }
+  } else {
+    renderMenuView();
+  }
+}
+
+function renderIngredientsMenuView() {
+  const container = document.getElementById('ingredients-grid-container');
+  if (!container) return;
+
+  let items = state.builderIngredients || [];
+  if (state.searchQuery) {
+    const q = state.searchQuery.toLowerCase();
+    items = items.filter(i => (i.name || '').toLowerCase().includes(q) || (i.unit || '').toLowerCase().includes(q));
+  }
+
+  if (items.length === 0) {
+    container.innerHTML = `
+      <div style="grid-column: 1 / -1; text-align: center; padding: 40px; color: var(--text-muted);">
+        <p>Hozircha masalliqlar yo'q. "Yangi masalliq" tugmasi orqali qo'shing (masalan: Guruch — 1 qoshiq 2 000 so'm).</p>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = items.map(ing => {
+    const isAvail = ing.is_available !== false;
+    const imgUrl = ing.image_url || '/static/uploads/menu/osh.jpg';
+    return `
+      <div class="menu-card ${!isAvail ? 'out-of-stock' : ''}">
+        <div class="menu-img-wrap" style="position: relative;">
+          <img src="${imgUrl}" alt="${ing.name}" onerror="this.src='/static/uploads/menu/osh.jpg'" style="${!isAvail ? 'filter: grayscale(40%); opacity: 0.82;' : ''}">
+          <span class="menu-category-tag">1 ${ing.unit || 'dona'}</span>
+          ${!isAvail ? `
+            <span style="position: absolute; top: 10px; right: 10px; background: #EF4444; color: #FFFFFF; font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,0.4);">Tugagan</span>
+          ` : ''}
+        </div>
+        <div class="menu-body">
+          <div>
+            <h4 class="menu-name" style="${!isAvail ? 'color: var(--text-muted);' : ''}">${ing.name}</h4>
+            <p class="menu-desc">Ovqat yig'ish uchun • O'lchov: <b>1 ${ing.unit || 'dona'}</b></p>
+          </div>
+          <div>
+            <div class="menu-prices-row">
+              <span class="price-current">${formatPrice(ing.price)} <small style="font-weight: 600; opacity: 0.75;">/ ${ing.unit || 'dona'}</small></span>
+            </div>
+            <div class="menu-card-actions" style="gap: 6px;">
+              <button class="btn-card-secondary" style="flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 7px 8px;" onclick="openIngredientEditModal(${ing.id})">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                <span>${t('edit_btn')}</span>
+              </button>
+              ${isAvail ? `
+                <button class="btn-card-secondary" style="background: rgba(239, 68, 68, 0.1); color: #EF4444; border-color: rgba(239, 68, 68, 0.35); font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 7px 10px;" onclick="toggleIngredientAvailability(${ing.id})">
+                  <span>Tugadi</span>
+                </button>
+              ` : `
+                <button class="btn-card-secondary" style="background: rgba(16, 185, 129, 0.15); color: #10B981; border-color: rgba(16, 185, 129, 0.4); font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 7px 10px;" onclick="toggleIngredientAvailability(${ing.id})">
+                  <span>Bor</span>
+                </button>
+              `}
+              <button class="btn-card-secondary" style="color: #DC2626; display: inline-flex; align-items: center; justify-content: center; padding: 6px 10px;" onclick="deleteIngredient(${ing.id})" title="${t('delete_btn')}">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
 }
 
 function renderMenuView() {
@@ -1653,22 +1775,51 @@ async function autoTranslateDish() {
   showToast(state.lang === 'ru' ? "Автоматически переведено!" : state.lang === 'en' ? "Auto translated!" : "Avtomatik tarjima qilindi!", "success");
 }
 
-// Dish Create / Edit Modal
-function openDishModal(dishId = null) {
+// Dish & Ingredient Create / Edit Modal
+function setDishModalMode(mode) {
+  const isBuilder = mode === 'builder';
+  const dishForm = document.getElementById('dish-form');
+  const ingForm = document.getElementById('ingredient-form');
+  const btnReady = document.getElementById('modal-mode-ready');
+  const btnBuilder = document.getElementById('modal-mode-builder');
+  const title = document.getElementById('dish-modal-title');
+
+  if (dishForm) dishForm.style.display = isBuilder ? 'none' : 'block';
+  if (ingForm) ingForm.style.display = isBuilder ? 'block' : 'none';
+  if (btnReady) btnReady.classList.toggle('active', !isBuilder);
+  if (btnBuilder) btnBuilder.classList.toggle('active', isBuilder);
+
+  if (title) {
+    if (isBuilder) {
+      const ingId = document.getElementById('ingredient-id')?.value;
+      title.textContent = ingId ? "Masalliqni Tahrirlash" : "Yangi Masalliq Qo'shish (Tayyorlash)";
+    } else {
+      const dId = document.getElementById('dish-id')?.value;
+      title.textContent = dId ? t('edit_dish_modal_title') : t('add_dish_modal_title');
+    }
+  }
+}
+
+function openDishModal(dishId = null, initialMode = 'ready') {
   const modal = document.getElementById('dish-modal-overlay');
   const title = document.getElementById('dish-modal-title');
   const form = document.getElementById('dish-form');
+  const ingForm = document.getElementById('ingredient-form');
   const catSelect = document.getElementById('dish-category-select');
+  const modeSwitcher = document.getElementById('dish-modal-mode-switcher');
 
   // Populate categories dropdown
   if (catSelect) {
     catSelect.innerHTML = state.categories.map(c => `<option value="${c.id}">${getCategoryName(c)}</option>`).join('');
   }
 
+  if (ingForm) ingForm.reset();
+  if (document.getElementById('ingredient-id')) document.getElementById('ingredient-id').value = '';
+
   if (dishId) {
+    if (modeSwitcher) modeSwitcher.style.display = 'none';
     const dish = state.menuItems.find(d => d.id === dishId);
     if (!dish) return;
-    title.textContent = t('edit_dish_modal_title');
     document.getElementById('dish-id').value = dish.id;
     document.getElementById('dish-name').value = dish.name || '';
     const nameRuEl = document.getElementById('dish-name-ru');
@@ -1686,15 +1837,132 @@ function openDishModal(dishId = null) {
     if (descEnEl) descEnEl.value = dish.description_en || '';
     document.getElementById('dish-image-url').value = dish.image_url || '';
     if (catSelect) catSelect.value = dish.category_id;
+    setDishModalMode('ready');
+    if (title) title.textContent = t('edit_dish_modal_title');
   } else {
-    title.textContent = t('add_dish_modal_title');
+    if (modeSwitcher) modeSwitcher.style.display = 'grid';
     form.reset();
     document.getElementById('dish-id').value = '';
     const calEl = document.getElementById('dish-calories');
     if (calEl) calEl.value = '';
+    setDishModalMode(initialMode === 'builder' ? 'builder' : 'ready');
   }
 
   if (modal) modal.classList.add('active');
+}
+
+function openIngredientEditModal(ingId) {
+  const ing = (state.builderIngredients || []).find(i => i.id === ingId);
+  if (!ing) return;
+  const modal = document.getElementById('dish-modal-overlay');
+  const modeSwitcher = document.getElementById('dish-modal-mode-switcher');
+  if (modeSwitcher) modeSwitcher.style.display = 'none';
+
+  document.getElementById('ingredient-id').value = ing.id;
+  document.getElementById('ingredient-name').value = ing.name || '';
+  const unitSel = document.getElementById('ingredient-unit');
+  if (unitSel) {
+    const hasOpt = Array.from(unitSel.options).some(o => o.value === ing.unit);
+    if (!hasOpt && ing.unit) {
+      const opt = document.createElement('option');
+      opt.value = ing.unit;
+      opt.textContent = ing.unit;
+      unitSel.appendChild(opt);
+    }
+    unitSel.value = ing.unit || 'dona';
+  }
+  document.getElementById('ingredient-price').value = ing.price || 0;
+  document.getElementById('ingredient-image-url').value = ing.image_url || '';
+
+  setDishModalMode('builder');
+  if (modal) modal.classList.add('active');
+}
+
+async function uploadIngredientImage(fileInput) {
+  const file = fileInput.files[0];
+  if (!file) return;
+  const formData = new FormData();
+  formData.append('image', file);
+  try {
+    showToast(t('img_uploading'), "info");
+    const res = await fetch('/api/admin/upload_image', { method: 'POST', body: formData });
+    const data = await res.json();
+    if (data.success && data.image_url) {
+      document.getElementById('ingredient-image-url').value = data.image_url;
+      showToast(t('img_uploaded'), "success");
+    } else {
+      showToast(data.error || "Upload error", "error");
+    }
+  } catch (err) {
+    showToast("Upload server error", "error");
+  }
+}
+
+async function saveIngredient(e) {
+  e.preventDefault();
+  const id = document.getElementById('ingredient-id')?.value;
+  const name = (document.getElementById('ingredient-name')?.value || '').trim();
+  const unit = (document.getElementById('ingredient-unit')?.value || 'dona').trim();
+  const price = parseInt(document.getElementById('ingredient-price')?.value, 10) || 0;
+  const image_url = (document.getElementById('ingredient-image-url')?.value || '').trim();
+
+  if (!name) {
+    showToast("Masalliq nomini kiriting!", "error");
+    return;
+  }
+
+  const endpoint = id ? `/api/admin/ingredients/${id}/update` : '/api/admin/ingredients/create';
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, unit, price, image_url })
+    });
+    const data = await res.json();
+    if (data.success) {
+      showToast("Masalliq muvaffaqiyatli saqlandi!", "success");
+      closeDishModal();
+      await fetchBuilderIngredients();
+      renderIngredientsMenuView();
+      renderPosBuilderGrid();
+    } else {
+      showToast(data.error || "Xatolik yuz berdi", "error");
+    }
+  } catch (err) {
+    showToast("Server bilan aloqa xatosi", "error");
+  }
+}
+
+async function toggleIngredientAvailability(ingId) {
+  try {
+    const res = await fetch(`/api/admin/ingredients/${ingId}/toggle_available`, { method: 'POST' });
+    const data = await res.json();
+    if (data.success) {
+      await fetchBuilderIngredients();
+      renderIngredientsMenuView();
+      renderPosBuilderGrid();
+    }
+  } catch (err) {
+    showToast("Server xatosi", "error");
+  }
+}
+
+async function deleteIngredient(ingId) {
+  if (!confirm("Ushbu masalliqni o'chirishni xohlaysizmi?")) return;
+  try {
+    const res = await fetch(`/api/admin/ingredients/${ingId}/delete`, { method: 'POST' });
+    const data = await res.json();
+    if (data.success) {
+      showToast("Masalliq o'chirildi!", "success");
+      delete state.builderDraft[ingId];
+      await fetchBuilderIngredients();
+      renderIngredientsMenuView();
+      renderPosBuilderGrid();
+      updateBuilderSummaryUI();
+    }
+  } catch (err) {
+    showToast("O'chirishda xatolik", "error");
+  }
 }
 
 function closeDishModal() {
@@ -2802,17 +3070,239 @@ async function deleteCommand(id, cmdName) {
 // ==========================================================================
 
 function initPosView() {
-  if (!state.categories || state.categories.length === 0 || !state.menuItems || state.menuItems.length === 0) {
+  const needsFetch = !state.categories || state.categories.length === 0 || !state.menuItems || state.menuItems.length === 0 || !state.builderIngredients || state.builderIngredients.length === 0;
+  if (needsFetch) {
     fetchMenuAndCategories().then(() => {
       renderPosCategories();
       renderPosMenuGrid();
+      renderPosBuilderGrid();
+      updateBuilderSummaryUI();
       updatePosCartUI();
+      switchPosMode(state.posMode || 'ready');
     });
   } else {
     renderPosCategories();
     renderPosMenuGrid();
+    renderPosBuilderGrid();
+    updateBuilderSummaryUI();
     updatePosCartUI();
+    switchPosMode(state.posMode || 'ready');
   }
+}
+
+function switchPosMode(mode) {
+  state.posMode = mode === 'builder' ? 'builder' : 'ready';
+  const btnReady = document.getElementById('pos-mode-btn-ready');
+  const btnBuilder = document.getElementById('pos-mode-btn-builder');
+  const readyPanel = document.getElementById('pos-ready-panel');
+  const builderPanel = document.getElementById('pos-builder-panel');
+
+  if (btnReady) btnReady.classList.toggle('active', state.posMode === 'ready');
+  if (btnBuilder) btnBuilder.classList.toggle('active', state.posMode === 'builder');
+  if (readyPanel) readyPanel.style.display = state.posMode === 'ready' ? 'block' : 'none';
+  if (builderPanel) builderPanel.style.display = state.posMode === 'builder' ? 'block' : 'none';
+
+  if (state.posMode === 'builder') {
+    if (!state.builderIngredients || state.builderIngredients.length === 0) {
+      fetchBuilderIngredients().then(() => {
+        renderPosBuilderGrid();
+        updateBuilderSummaryUI();
+      });
+    } else {
+      renderPosBuilderGrid();
+      updateBuilderSummaryUI();
+    }
+  }
+}
+
+function setBuilderPresetName(name) {
+  const input = document.getElementById('builder-dish-name');
+  if (input) {
+    input.value = name;
+    updateBuilderSummaryUI();
+  }
+}
+
+function handleBuilderSearch(val) {
+  state.builderSearch = (val || '').toLowerCase().trim();
+  renderPosBuilderGrid();
+}
+
+function builderAddIngredient(ingId, delta = 1) {
+  const ing = (state.builderIngredients || []).find(i => i.id === ingId);
+  if (!ing) return;
+  if (ing.is_available === false) {
+    showToast("Bu masalliq hozirda tugagan!", "warning");
+    return;
+  }
+  const cur = Number(state.builderDraft[ingId] || 0);
+  const next = Math.max(0, cur + delta);
+  if (next <= 0) {
+    delete state.builderDraft[ingId];
+  } else {
+    state.builderDraft[ingId] = next;
+  }
+  renderPosBuilderGrid();
+  updateBuilderSummaryUI();
+}
+
+function builderSetIngredientQty(ingId, rawVal) {
+  const parsed = parseInt(String(rawVal ?? '').replace(/[^\d]/g, ''), 10);
+  if (!parsed || parsed <= 0) {
+    delete state.builderDraft[ingId];
+  } else {
+    state.builderDraft[ingId] = parsed;
+  }
+  updateBuilderSummaryUI();
+}
+
+function builderBlurIngredientQty(ingId, inputEl) {
+  const qty = Number(state.builderDraft[ingId] || 0);
+  if (qty <= 0) {
+    renderPosBuilderGrid();
+  } else if (inputEl) {
+    inputEl.value = qty;
+  }
+}
+
+function clearPosBuilder() {
+  state.builderDraft = {};
+  const nameEl = document.getElementById('builder-dish-name');
+  if (nameEl) nameEl.value = '';
+  renderPosBuilderGrid();
+  updateBuilderSummaryUI();
+}
+
+function renderPosBuilderGrid() {
+  const container = document.getElementById('pos-builder-grid');
+  if (!container) return;
+
+  let items = state.builderIngredients || [];
+  if (state.builderSearch) {
+    items = items.filter(i => (i.name || '').toLowerCase().includes(state.builderSearch) || (i.unit || '').toLowerCase().includes(state.builderSearch));
+  }
+
+  if (items.length === 0) {
+    container.innerHTML = `
+      <div style="grid-column: 1 / -1; text-align: center; padding: 40px; color: var(--text-muted);">
+        <p>Masalliqlar topilmadi. Avval <b>Menyu → Tayyorlash</b> bo'limidan masalliqlarni qo'shing.</p>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = items.map(ing => {
+    const qty = Number(state.builderDraft[ing.id] || 0);
+    const isAvail = ing.is_available !== false;
+    const imgUrl = ing.image_url || '/static/uploads/menu/osh.jpg';
+    const unit = ing.unit || 'dona';
+    const cardClass = `pos-dish-card${qty > 0 ? ' in-cart' : ''}${!isAvail ? ' unavailable' : ''}`;
+    const cardClick = isAvail ? `builderAddIngredient(${ing.id}, 1)` : `showToast('Bu masalliq tugagan!', 'warning')`;
+
+    return `
+      <div class="${cardClass}" id="builder-card-${ing.id}" onclick="${cardClick}">
+        <img src="${imgUrl}" class="pos-dish-img" alt="${ing.name}" onerror="this.src='/static/uploads/menu/osh.jpg'" style="${!isAvail ? 'filter: grayscale(40%); opacity: 0.82;' : ''}">
+        ${!isAvail ? `<span class="pos-dish-soldout-tag">Tugagan</span>` : ''}
+        <div class="pos-dish-body">
+          <div>
+            <div class="pos-dish-title" title="${ing.name}">${ing.name}</div>
+            <div class="pos-dish-price">${formatPrice(ing.price)} <span style="font-size: 11px; font-weight: 600; opacity: 0.78;">/ ${unit}</span></div>
+          </div>
+          <div class="pos-dish-footer">
+            ${!isAvail ? `
+              <div class="pos-dish-qty-bar unavailable">Tugagan</div>
+            ` : qty > 0 ? `
+              <div class="pos-dish-qty-bar active builder-stepper-bar" onclick="event.stopPropagation()">
+                <button type="button" class="pos-qty-dec-btn" onclick="event.stopPropagation(); builderAddIngredient(${ing.id}, -1)" title="Kamaytirish">−</button>
+                <div class="builder-qty-input-wrap">
+                  <input type="number" min="0" inputmode="numeric" class="builder-qty-input" value="${qty}" onfocus="this.select()" oninput="builderSetIngredientQty(${ing.id}, this.value)" onblur="builderBlurIngredientQty(${ing.id}, this)">
+                  <span class="builder-qty-unit">${unit}</span>
+                </div>
+                <button type="button" class="pos-qty-dec-btn" onclick="event.stopPropagation(); builderAddIngredient(${ing.id}, 1)" title="Qo'shish">+</button>
+              </div>
+            ` : `
+              <div class="pos-dish-qty-bar empty">
+                <span class="pos-qty-zero">0 ${unit}</span>
+              </div>
+            `}
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function updateBuilderSummaryUI() {
+  const chipsEl = document.getElementById('builder-selected-chips');
+  const totalEl = document.getElementById('builder-total-price');
+  const addBtn = document.getElementById('builder-add-cart-btn');
+
+  const selected = [];
+  let totalPrice = 0;
+
+  (state.builderIngredients || []).forEach(ing => {
+    const qty = Number(state.builderDraft[ing.id] || 0);
+    if (qty > 0) {
+      const sub = (ing.price || 0) * qty;
+      totalPrice += sub;
+      selected.push({ ing, qty, sub });
+    }
+  });
+
+  if (totalEl) totalEl.textContent = formatPrice(totalPrice);
+  if (addBtn) addBtn.disabled = (selected.length === 0);
+
+  if (chipsEl) {
+    if (selected.length === 0) {
+      chipsEl.innerHTML = `<span class="pos-builder-empty-hint">Pastdan kerakli masalliqlarni tanlang (masalan: 5 qoshiq Guruch, 2 dona Kotlet, 3 dona Tuxum...)</span>`;
+    } else {
+      chipsEl.innerHTML = selected.map(({ ing, qty, sub }) => `
+        <span class="builder-selected-chip">
+          <b>${ing.name}:</b> ${qty} ${ing.unit || 'dona'} <small>(${sub.toLocaleString()})</small>
+          <button type="button" class="builder-chip-del" onclick="builderAddIngredient(${ing.id}, -${qty})" title="Olib tashlash">×</button>
+        </span>
+      `).join('');
+    }
+  }
+}
+
+function addBuiltDishToPosCart() {
+  const selected = [];
+  let totalPrice = 0;
+
+  (state.builderIngredients || []).forEach(ing => {
+    const qty = Number(state.builderDraft[ing.id] || 0);
+    if (qty > 0) {
+      totalPrice += (ing.price || 0) * qty;
+      selected.push(`${qty} ${ing.unit || 'dona'} ${ing.name}`);
+    }
+  });
+
+  if (selected.length === 0) {
+    showToast("Kamida bitta masalliq tanlang!", "warning");
+    return;
+  }
+
+  const rawName = (document.getElementById('builder-dish-name')?.value || '').trim();
+  const baseTitle = rawName || "Yig'ma taom";
+  const fullName = `${baseTitle} (${selected.join(', ')})`;
+  const customKey = `custom_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+
+  state.posCart[customKey] = {
+    dish: {
+      id: 0,
+      name: fullName,
+      name_ru: fullName,
+      name_en: fullName,
+      price: totalPrice
+    },
+    qty: 1,
+    isCustom: true
+  };
+
+  updatePosCartUI();
+  clearPosBuilder();
+  showToast(`${baseTitle} savatga qo'shildi! 🍽️`, "success");
 }
 
 function renderPosCategories() {
@@ -2906,35 +3396,40 @@ function renderPosMenuGrid() {
   }).join('');
 }
 
-function posAddToCart(dishId) {
-  const dish = (state.menuItems || []).find(d => d.id === dishId);
+function posAddToCart(dishKey) {
+  const key = String(dishKey);
+  if (state.posCart[key]) {
+    state.posCart[key].qty += 1;
+    renderPosMenuGrid();
+    updatePosCartUI();
+    return;
+  }
+  const dish = (state.menuItems || []).find(d => String(d.id) === key);
   if (!dish) return;
   if (dish.is_available === false) {
     showToast("Bu taom hozirda tugagan!", "warning");
     return;
   }
-  if (!state.posCart[dishId]) {
-    state.posCart[dishId] = { dish, qty: 1 };
-  } else {
-    state.posCart[dishId].qty += 1;
-  }
+  state.posCart[key] = { dish, qty: 1, isCustom: false };
   renderPosMenuGrid();
   updatePosCartUI();
 }
 
-function posRemoveFromCart(dishId) {
-  if (state.posCart[dishId]) {
-    state.posCart[dishId].qty -= 1;
-    if (state.posCart[dishId].qty <= 0) {
-      delete state.posCart[dishId];
+function posRemoveFromCart(dishKey) {
+  const key = String(dishKey);
+  if (state.posCart[key]) {
+    state.posCart[key].qty -= 1;
+    if (state.posCart[key].qty <= 0) {
+      delete state.posCart[key];
     }
   }
   renderPosMenuGrid();
   updatePosCartUI();
 }
 
-function posDeleteItem(dishId) {
-  delete state.posCart[dishId];
+function posDeleteItem(dishKey) {
+  const key = String(dishKey);
+  delete state.posCart[key];
   renderPosMenuGrid();
   updatePosCartUI();
 }
@@ -2988,27 +3483,27 @@ function updatePosCartUI() {
     return;
   }
 
-  itemsContainer.innerHTML = cartEntries.map(entry => {
+  itemsContainer.innerHTML = Object.entries(state.posCart).map(([entryKey, entry]) => {
     const d = entry.dish;
     const unitPrice = getPosItemPrice(entry);
     const origPrice = Number(d.price || 0);
     const isEdited = unitPrice !== origPrice;
     const subtotal = unitPrice * entry.qty;
-    const dName = getDishName(d);
+    const dName = entry.isCustom ? d.name : getDishName(d);
 
     return `
-      <div class="pos-cart-item">
+      <div class="pos-cart-item${entry.isCustom ? ' custom-built' : ''}">
         <div class="pos-cart-item-header">
-          <span class="pos-cart-item-name">${dName}</span>
-          <button type="button" class="pos-cart-item-del" onclick="posDeleteItem(${d.id})" title="O'chirish">
+          <span class="pos-cart-item-name">${entry.isCustom ? '<span class="pos-custom-badge">Yig\'ma</span> ' : ''}${dName}</span>
+          <button type="button" class="pos-cart-item-del" onclick="posDeleteItem('${entryKey}')" title="O'chirish">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
           </button>
         </div>
         <div class="pos-cart-item-bottom">
           <div class="pos-stepper" style="width: 95px; height: 28px;">
-            <button type="button" class="pos-stepper-btn" onclick="posRemoveFromCart(${d.id})" style="width: 26px; height: 24px; font-size: 14px;">−</button>
+            <button type="button" class="pos-stepper-btn" onclick="posRemoveFromCart('${entryKey}')" style="width: 26px; height: 24px; font-size: 14px;">−</button>
             <span class="pos-stepper-val" style="font-size: 13px;">${entry.qty}</span>
-            <button type="button" class="pos-stepper-btn" onclick="posAddToCart(${d.id})" style="width: 26px; height: 24px; font-size: 14px;">+</button>
+            <button type="button" class="pos-stepper-btn" onclick="posAddToCart('${entryKey}')" style="width: 26px; height: 24px; font-size: 14px;">+</button>
           </div>
           <div style="text-align: right;">
             <div class="pos-cart-item-subtotal">${formatPrice(subtotal)}</div>
@@ -3038,25 +3533,25 @@ function updatePosCheckoutSummary() {
 function renderPosCheckoutPriceEditor() {
   const container = document.getElementById('pos-checkout-price-list');
   if (!container) return;
-  const entries = Object.values(state.posCart);
+  const entries = Object.entries(state.posCart);
 
-  container.innerHTML = entries.map((entry, idx) => {
+  container.innerHTML = entries.map(([entryKey, entry], idx) => {
     const d = entry.dish;
-    const dName = getDishName(d);
+    const dName = entry.isCustom ? d.name : getDishName(d);
     const origPrice = Number(d.price || 0);
     const unitPrice = getPosItemPrice(entry);
     const subtotal = unitPrice * entry.qty;
     const isEdited = unitPrice !== origPrice;
 
     return `
-      <div class="pos-price-edit-row${isEdited ? ' edited' : ''}" id="pos-price-row-${d.id}">
+      <div class="pos-price-edit-row${isEdited ? ' edited' : ''}" id="pos-price-row-${entryKey}">
         <div class="pos-price-edit-info">
           <div class="pos-price-edit-name">${idx + 1}. ${dName} <span class="pos-price-edit-qty">×${entry.qty}</span></div>
           <div class="pos-price-edit-meta">
-            <span id="pos-edit-orig-${d.id}" class="pos-price-orig-badge" style="display: ${isEdited ? 'inline-flex' : 'none'};">
+            <span id="pos-edit-orig-${entryKey}" class="pos-price-orig-badge" style="display: ${isEdited ? 'inline-flex' : 'none'};">
               Asl: <s>${origPrice.toLocaleString()}</s>
             </span>
-            <span id="pos-edit-sub-${d.id}" class="pos-price-edit-sub">= ${formatPrice(subtotal)}</span>
+            <span id="pos-edit-sub-${entryKey}" class="pos-price-edit-sub">= ${formatPrice(subtotal)}</span>
           </div>
         </div>
         <div class="pos-price-edit-controls">
@@ -3066,20 +3561,20 @@ function renderPosCheckoutPriceEditor() {
             step="500"
             inputmode="numeric"
             class="pos-price-edit-input"
-            id="pos-price-input-${d.id}"
+            id="pos-price-input-${entryKey}"
             value="${unitPrice}"
             onfocus="this.select()"
-            oninput="updatePosItemPrice(${d.id}, this.value)"
-            onblur="finalizePosItemPrice(${d.id}, this)"
+            oninput="updatePosItemPrice('${entryKey}', this.value)"
+            onblur="finalizePosItemPrice('${entryKey}', this)"
             onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}"
           >
           <span class="pos-price-edit-unit">so'm</span>
           <button
             type="button"
             class="pos-price-reset-btn"
-            id="pos-price-reset-${d.id}"
+            id="pos-price-reset-${entryKey}"
             style="visibility: ${isEdited ? 'visible' : 'hidden'};"
-            onclick="resetPosItemPrice(${d.id})"
+            onclick="resetPosItemPrice('${entryKey}')"
             title="Asl narxga qaytarish (${origPrice.toLocaleString()} so'm)"
           >↺</button>
         </div>
@@ -3088,8 +3583,9 @@ function renderPosCheckoutPriceEditor() {
   }).join('');
 }
 
-function updatePosItemPrice(dishId, rawVal) {
-  const entry = state.posCart[dishId];
+function updatePosItemPrice(dishKey, rawVal) {
+  const key = String(dishKey);
+  const entry = state.posCart[key];
   if (!entry) return;
   const cleaned = String(rawVal ?? '').replace(/[^\d]/g, '');
   const parsed = cleaned === '' ? 0 : Math.max(0, parseInt(cleaned, 10));
@@ -3097,10 +3593,10 @@ function updatePosItemPrice(dishId, rawVal) {
 
   const origPrice = Number(entry.dish.price || 0);
   const isEdited = parsed !== origPrice;
-  const rowEl = document.getElementById(`pos-price-row-${dishId}`);
-  const origEl = document.getElementById(`pos-edit-orig-${dishId}`);
-  const subEl = document.getElementById(`pos-edit-sub-${dishId}`);
-  const resetBtn = document.getElementById(`pos-price-reset-${dishId}`);
+  const rowEl = document.getElementById(`pos-price-row-${key}`);
+  const origEl = document.getElementById(`pos-edit-orig-${key}`);
+  const subEl = document.getElementById(`pos-edit-sub-${key}`);
+  const resetBtn = document.getElementById(`pos-price-reset-${key}`);
 
   if (rowEl) rowEl.classList.toggle('edited', isEdited);
   if (origEl) origEl.style.display = isEdited ? 'inline-flex' : 'none';
@@ -3111,25 +3607,27 @@ function updatePosItemPrice(dishId, rawVal) {
   updatePosCartUI();
 }
 
-function finalizePosItemPrice(dishId, inputEl) {
-  const entry = state.posCart[dishId];
+function finalizePosItemPrice(dishKey, inputEl) {
+  const key = String(dishKey);
+  const entry = state.posCart[key];
   if (!entry || !inputEl) return;
   if (String(inputEl.value).trim() === '') {
     const origPrice = Number(entry.dish.price || 0);
     delete entry.customPrice;
     inputEl.value = origPrice;
-    updatePosItemPrice(dishId, origPrice);
+    updatePosItemPrice(key, origPrice);
   }
 }
 
-function resetPosItemPrice(dishId) {
-  const entry = state.posCart[dishId];
+function resetPosItemPrice(dishKey) {
+  const key = String(dishKey);
+  const entry = state.posCart[key];
   if (!entry) return;
   const origPrice = Number(entry.dish.price || 0);
   delete entry.customPrice;
-  const inputEl = document.getElementById(`pos-price-input-${dishId}`);
+  const inputEl = document.getElementById(`pos-price-input-${key}`);
   if (inputEl) inputEl.value = origPrice;
-  updatePosItemPrice(dishId, origPrice);
+  updatePosItemPrice(key, origPrice);
 }
 
 function openPosCheckoutModal() {
@@ -3186,10 +3684,11 @@ async function submitPosOrder(e) {
   }
 
   const itemsPayload = Object.values(state.posCart).map(item => ({
-    id: item.dish.id,
+    id: item.isCustom ? 0 : item.dish.id,
     name: item.dish.name,
     price: getPosItemPrice(item),
-    qty: item.qty
+    qty: item.qty,
+    is_custom: Boolean(item.isCustom)
   }));
 
   const btn = document.getElementById('pos-submit-order-btn');

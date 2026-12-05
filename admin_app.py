@@ -133,6 +133,21 @@ class Menu(db.Model):
     def __repr__(self):
         return self.name
 
+class BuilderIngredient(db.Model):
+    """Ovqat yig'ish (Tayyorlash) bo'limi uchun masalliqlar (masalan: Guruch - 1 qoshiq = 2000 so'm)"""
+    __tablename__ = 'builder_ingredients'
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    tenant_id = db.Column(db.Integer, default=1, index=True)
+    name = db.Column(db.String(120), nullable=False)
+    unit = db.Column(db.String(40), nullable=False, default="dona")
+    price = db.Column(db.Integer, nullable=False, default=0)
+    image_url = db.Column(db.String(500), default="")
+    is_available = db.Column(db.Boolean, default=True)
+    sort_order = db.Column(db.Integer, default=0)
+
+    def __repr__(self):
+        return f"{self.name} ({self.price}/{self.unit})"
+
 class Cart(db.Model):
     __tablename__ = 'cart'
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
@@ -491,6 +506,37 @@ with app.app_context():
                     db.session.rollback()
         except Exception as te:
             print("[Tenant seed error]:", te)
+
+        # Seed starter builder ingredients (Ovqat yig'ish / Tayyorlash) if table is empty
+        try:
+            if BuilderIngredient.query.filter_by(tenant_id=1).count() == 0:
+                starter_ingredients = [
+                    ("Guruch", "qoshiq", 2000, "/static/uploads/menu/osh.jpg", 1),
+                    ("Kotlet", "dona", 12000, "/static/uploads/menu/kotlet.jpg", 2),
+                    ("Tuxum", "dona", 3000, "/static/uploads/menu/breakfast_hotdog_eggs.jpg", 3),
+                    ("Qayla (Sous)", "qoshiq", 1500, "/static/uploads/menu/befstroganov.jpg", 4),
+                    ("Kartoshka pyure", "qoshiq", 2000, "/static/uploads/menu/kotlet.jpg", 5),
+                    ("Grechka", "qoshiq", 2000, "/static/uploads/menu/grechka_spagetti.jpg", 6),
+                    ("Makaron / Spagetti", "qoshiq", 2000, "/static/uploads/menu/grechka_spagetti.jpg", 7),
+                    ("Bifshteks kotleti", "dona", 15000, "/static/uploads/menu/bifshteks.jpg", 8),
+                    ("Tefteli", "dona", 12000, "/static/uploads/menu/tefteli.jpg", 9),
+                    ("Go'sht bo'lagi", "dona", 15000, "/static/uploads/menu/qovurdoq.jpg", 10),
+                ]
+                for i_name, i_unit, i_price, i_img, i_sort in starter_ingredients:
+                    db.session.add(BuilderIngredient(
+                        tenant_id=1,
+                        name=i_name,
+                        unit=i_unit,
+                        price=i_price,
+                        image_url=i_img,
+                        is_available=True,
+                        sort_order=i_sort
+                    ))
+                db.session.commit()
+                print(f"[BuilderIngredient seeded]: {len(starter_ingredients)} starter ingredients added.")
+        except Exception as bie:
+            print("[BuilderIngredient seed error]:", bie)
+            db.session.rollback()
 
         # Seed initial sample promo code if table is empty
         try:
@@ -1802,15 +1848,27 @@ def api_admin_pos_order():
         items_response = []
 
         for item in items_raw:
-            item_id = int(item.get('id', 0))
+            raw_id = item.get('id', 0)
+            try:
+                item_id = int(raw_id) if raw_id not in (None, '') else 0
+            except (ValueError, TypeError):
+                item_id = 0
             qty = int(item.get('qty', 1))
             if qty <= 0:
                 continue
-            menu_item = Menu.query.filter_by(id=item_id, tenant_id=t_id).first()
-            if not menu_item:
-                menu_item = Menu.query.get(item_id)
+            is_custom = bool(item.get('is_custom')) or item_id <= 0
+            menu_item = None
+            if not is_custom and item_id > 0:
+                menu_item = Menu.query.filter_by(id=item_id, tenant_id=t_id).first()
+                if not menu_item:
+                    menu_item = Menu.query.get(item_id)
 
-            name = menu_item.name if menu_item else str(item.get('name', "Noma'lum taom"))
+            if is_custom:
+                name = str(item.get('name', "Yig'ma taom")).strip() or "Yig'ma taom"
+            else:
+                name = menu_item.name if menu_item else str(item.get('name', "Noma'lum taom"))
+            name = name[:195]
+
             raw_price = item.get('price', None)
             if raw_price is not None and str(raw_price).strip() != '':
                 try:
@@ -2226,6 +2284,101 @@ def api_admin_menu_update(item_id):
 
     if 'image_url' in data:
         menu.image_url = data.get('image_url', menu.image_url)
+    db.session.commit()
+    return jsonify({'success': True})
+
+
+@app.route('/api/admin/ingredients', methods=['GET'])
+@login_required
+def api_admin_ingredients_list():
+    t_id = get_current_tenant_id()
+    items = BuilderIngredient.query.filter_by(tenant_id=t_id).order_by(BuilderIngredient.sort_order.asc(), BuilderIngredient.id.asc()).all()
+    return jsonify({
+        'success': True,
+        'ingredients': [{
+            'id': it.id,
+            'name': it.name,
+            'unit': it.unit or 'dona',
+            'price': it.price or 0,
+            'image_url': it.image_url or '',
+            'is_available': bool(it.is_available if it.is_available is not None else True),
+            'sort_order': it.sort_order or 0
+        } for it in items]
+    })
+
+
+@app.route('/api/admin/ingredients/create', methods=['POST'])
+@login_required
+def api_admin_ingredients_create():
+    t_id = get_current_tenant_id()
+    data = request.get_json(force=True, silent=True) or request.form.to_dict() or {}
+    name = str(data.get('name', '')).strip()
+    unit = str(data.get('unit', 'dona')).strip() or 'dona'
+    try:
+        price = max(0, int(float(str(data.get('price', 0)).replace(' ', '').replace(',', '') or 0)))
+    except (ValueError, TypeError):
+        price = 0
+    image_url = str(data.get('image_url', '')).strip()
+    if not name:
+        return jsonify({'success': False, 'error': "Masalliq nomini kiriting!"}), 400
+    max_sort = db.session.query(db.func.max(BuilderIngredient.sort_order)).filter_by(tenant_id=t_id).scalar() or 0
+    ing = BuilderIngredient(
+        tenant_id=t_id,
+        name=name[:120],
+        unit=unit[:40],
+        price=price,
+        image_url=image_url,
+        is_available=True,
+        sort_order=max_sort + 1
+    )
+    db.session.add(ing)
+    db.session.commit()
+    return jsonify({'success': True, 'id': ing.id})
+
+
+@app.route('/api/admin/ingredients/<int:ing_id>/update', methods=['POST'])
+@login_required
+def api_admin_ingredients_update(ing_id):
+    t_id = get_current_tenant_id()
+    ing = BuilderIngredient.query.filter_by(id=ing_id, tenant_id=t_id).first()
+    if not ing:
+        return jsonify({'success': False, 'error': "Masalliq topilmadi!"}), 404
+    data = request.get_json(force=True, silent=True) or request.form.to_dict() or {}
+    if 'name' in data and str(data['name']).strip():
+        ing.name = str(data['name']).strip()[:120]
+    if 'unit' in data and str(data['unit']).strip():
+        ing.unit = str(data['unit']).strip()[:40]
+    if 'price' in data and str(data['price']).strip() != '':
+        try:
+            ing.price = max(0, int(float(str(data['price']).replace(' ', '').replace(',', ''))))
+        except (ValueError, TypeError):
+            pass
+    if 'image_url' in data:
+        ing.image_url = str(data.get('image_url', '')).strip()
+    db.session.commit()
+    return jsonify({'success': True})
+
+
+@app.route('/api/admin/ingredients/<int:ing_id>/toggle_available', methods=['POST'])
+@login_required
+def api_admin_ingredients_toggle(ing_id):
+    t_id = get_current_tenant_id()
+    ing = BuilderIngredient.query.filter_by(id=ing_id, tenant_id=t_id).first()
+    if not ing:
+        return jsonify({'success': False, 'error': "Masalliq topilmadi!"}), 404
+    ing.is_available = not bool(ing.is_available if ing.is_available is not None else True)
+    db.session.commit()
+    return jsonify({'success': True, 'is_available': bool(ing.is_available)})
+
+
+@app.route('/api/admin/ingredients/<int:ing_id>/delete', methods=['POST'])
+@login_required
+def api_admin_ingredients_delete(ing_id):
+    t_id = get_current_tenant_id()
+    ing = BuilderIngredient.query.filter_by(id=ing_id, tenant_id=t_id).first()
+    if not ing:
+        return jsonify({'success': False, 'error': "Masalliq topilmadi!"}), 404
+    db.session.delete(ing)
     db.session.commit()
     return jsonify({'success': True})
 

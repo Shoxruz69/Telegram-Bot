@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>City Milliy Taomlar — Admin Panel</title>
-  <link rel="stylesheet" href="/static/bitepoint_admin.css?v=20261205b">
+  <link rel="stylesheet" href="/static/bitepoint_admin.css?v=20261205c">
   <link rel="icon" href="/static/cafe_logo.png" type="image/png">
 </head>
 <body>
@@ -251,19 +251,78 @@
         <!-- ================= POS / TELEFON BUYURTMA VIEW ================= -->
         <div id="view-pos" class="view-panel" style="display: none;">
           <div class="pos-layout">
-            <!-- Left Catalog: Filter + Menu Grid -->
+            <!-- Left Catalog: Mode Switcher + Ready Menu / Custom Dish Builder -->
             <div class="pos-catalog-col">
-              <div class="pos-toolbar">
-                <div class="pos-search-wrapper">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                  <input type="text" id="pos-search-input" class="form-input" placeholder="Taom nomi bo'yicha qidirish..." oninput="handlePosSearch(this.value)">
+              <!-- Top 2-Mode Switcher: Tayyor ovqat olish vs Ovqat yig'ish -->
+              <div class="pos-mode-switcher">
+                <button type="button" class="pos-mode-btn active" id="pos-mode-btn-ready" onclick="switchPosMode('ready')">
+                  <span class="pos-mode-icon">🍽️</span>
+                  <span class="pos-mode-text">Tayyor ovqat olish</span>
+                </button>
+                <button type="button" class="pos-mode-btn" id="pos-mode-btn-builder" onclick="switchPosMode('builder')">
+                  <span class="pos-mode-icon">🧑‍🍳</span>
+                  <span class="pos-mode-text">Ovqat yig'ish</span>
+                </button>
+              </div>
+
+              <!-- MODE 1: TAYYOR OVQAT OLISH -->
+              <div id="pos-ready-panel">
+                <div class="pos-toolbar">
+                  <div class="pos-search-wrapper">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                    <input type="text" id="pos-search-input" class="form-input" placeholder="Taom nomi bo'yicha qidirish..." oninput="handlePosSearch(this.value)">
+                  </div>
+                  <div class="filter-tabs category-pills-wrap" id="pos-category-pills">
+                    <!-- Category pills injected by JS -->
+                  </div>
                 </div>
-                <div class="filter-tabs" id="pos-category-pills">
-                  <!-- Category pills injected by JS -->
+                <div id="pos-menu-grid" class="pos-menu-grid" style="margin-top: 14px;">
+                  <!-- Dishes injected by JS -->
                 </div>
               </div>
-              <div id="pos-menu-grid" class="pos-menu-grid">
-                <!-- Dishes injected by JS -->
+
+              <!-- MODE 2: OVQAT YIG'ISH (CUSTOM DISH BUILDER) -->
+              <div id="pos-builder-panel" style="display: none;">
+                <div class="pos-builder-topbar">
+                  <div class="pos-builder-name-row">
+                    <input type="text" id="builder-dish-name" class="form-input" placeholder="Taom nomi (masalan: Bifshteks)" style="flex: 1;">
+                    <div class="pos-builder-presets">
+                      <button type="button" class="pos-preset-chip" onclick="setBuilderPresetName('Bifshteks')">Bifshteks</button>
+                      <button type="button" class="pos-preset-chip" onclick="setBuilderPresetName('Garnirli taom')">Garnirli</button>
+                      <button type="button" class="pos-preset-chip" onclick="setBuilderPresetName('Assorti')">Assorti</button>
+                      <button type="button" class="pos-preset-chip" onclick="setBuilderPresetName('Parhez taom')">Parhez</button>
+                    </div>
+                  </div>
+
+                  <!-- Live selected recipe preview & add to cart -->
+                  <div class="pos-builder-summary-card">
+                    <div class="pos-builder-chips" id="builder-selected-chips">
+                      <span class="pos-builder-empty-hint">Pastdan kerakli masalliqlarni tanlang (masalan: 5 qoshiq Guruch, 2 dona Kotlet, 3 dona Tuxum...)</span>
+                    </div>
+                    <div class="pos-builder-summary-actions">
+                      <div class="pos-builder-total-wrap">
+                        <span class="pos-builder-total-lbl">Yig'ilgan taom narxi:</span>
+                        <span class="pos-builder-total-val" id="builder-total-price">0 so'm</span>
+                      </div>
+                      <div style="display: flex; gap: 8px; align-items: center;">
+                        <button type="button" class="btn-card-secondary" onclick="clearPosBuilder()" style="padding: 8px 12px; font-size: 12.5px;">Tozalash</button>
+                        <button type="button" class="btn-primary" id="builder-add-cart-btn" onclick="addBuiltDishToPosCart()" disabled style="padding: 9px 16px; font-size: 13px;">
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                          <span>Savatga qo'shish</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="pos-search-wrapper" style="margin: 12px 0;">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                  <input type="text" id="builder-search-input" class="form-input" placeholder="Masalliq qidirish (guruch, kotlet, tuxum, qayla)..." oninput="handleBuilderSearch(this.value)">
+                </div>
+
+                <div id="pos-builder-grid" class="pos-menu-grid">
+                  <!-- Ingredients injected by JS -->
+                </div>
               </div>
             </div>
 
@@ -307,13 +366,45 @@
 
         <!-- ================= MENU VIEW ================= -->
         <div id="view-menu" class="view-panel menu-view-container" style="display: none;">
-          <div class="menu-toolbar">
-            <div class="filter-tabs" id="menu-category-filter-pills">
-              <!-- Category pills rendered by JS -->
+          <!-- Menu Section Sub-Tabs: Tayyor vs Tayyorlash -->
+          <div class="menu-section-switcher">
+            <button type="button" class="pos-mode-btn active" id="menu-subtab-ready" onclick="switchMenuSubTab('ready')">
+              <span class="pos-mode-icon">🍽️</span>
+              <span class="pos-mode-text">Tayyor ovqatlar</span>
+            </button>
+            <button type="button" class="pos-mode-btn" id="menu-subtab-builder" onclick="switchMenuSubTab('builder')">
+              <span class="pos-mode-icon">🧑‍🍳</span>
+              <span class="pos-mode-text">Tayyorlash (Masalliqlar)</span>
+            </button>
+          </div>
+
+          <!-- Sub-tab 1: Ready-made dishes (fixed) -->
+          <div id="menu-ready-section">
+            <div class="menu-toolbar">
+              <div class="filter-tabs category-pills-wrap" id="menu-category-filter-pills">
+                <!-- Category pills rendered by JS -->
+              </div>
+            </div>
+            <div id="menu-grid-container" class="menu-grid">
+              <!-- Dynamic Menu Dish Cards -->
             </div>
           </div>
-          <div id="menu-grid-container" class="menu-grid">
-            <!-- Dynamic Menu Dish Cards -->
+
+          <!-- Sub-tab 2: Builder ingredients (Tayyorlash) -->
+          <div id="menu-builder-section" style="display: none;">
+            <div class="builder-info-banner">
+              <div>
+                <strong>🧑‍🍳 Ovqat yig'ish (Tayyorlash) masalliqlari</strong>
+                <p>Bu bo'limda ovqat yig'ishda ishlatiladigan masalliqlarni (masalan: <b>Guruch — 1 qoshiq 2 000 so'm</b>, <b>Kotlet — 1 dona 12 000 so'm</b>) qo'shing va boshqaring.</p>
+              </div>
+              <button type="button" class="btn-primary" onclick="openDishModal(null, 'builder')" style="white-space: nowrap;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                <span>Yangi masalliq</span>
+              </button>
+            </div>
+            <div id="ingredients-grid-container" class="menu-grid">
+              <!-- Dynamic Ingredient Cards -->
+            </div>
           </div>
         </div>
 
@@ -802,7 +893,18 @@
         <h3 class="modal-title" id="dish-modal-title">Yangi Taom Qo'shish</h3>
         <button class="btn-close-modal" onclick="closeDishModal()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: middle;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
       </div>
-      <form id="dish-form" onsubmit="saveDish(event)" style="padding: 24px;">
+
+      <!-- Modal Mode Switcher: Tayyor vs Tayyorlash -->
+      <div id="dish-modal-mode-switcher" class="modal-mode-switcher">
+        <button type="button" class="pos-mode-btn active" id="modal-mode-ready" onclick="setDishModalMode('ready')">
+          <span>🍽️ Tayyor ovqat</span>
+        </button>
+        <button type="button" class="pos-mode-btn" id="modal-mode-builder" onclick="setDishModalMode('builder')">
+          <span>🧑‍🍳 Tayyorlash (Masalliq)</span>
+        </button>
+      </div>
+
+      <form id="dish-form" onsubmit="saveDish(event)" style="padding: 20px 24px 24px;">
         <input type="hidden" id="dish-id">
         
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
@@ -875,6 +977,41 @@
         <button type="submit" class="btn-primary" style="width: 100%; justify-content: center; margin-top: 12px;">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
           <span>Saqlash</span>
+        </button>
+      </form>
+
+      <!-- Ingredient Form (Tayyorlash bo'limi) -->
+      <form id="ingredient-form" onsubmit="saveIngredient(event)" style="display: none; padding: 20px 24px 24px;">
+        <input type="hidden" id="ingredient-id">
+        <div class="form-group">
+          <label class="form-label">Masalliq Nomi *</label>
+          <input type="text" id="ingredient-name" class="form-input" required placeholder="Masalan: Guruch, Kotlet, Tuxum, Qayla">
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+          <div class="form-group">
+            <label class="form-label">O'lchov birligi *</label>
+            <select id="ingredient-unit" class="form-select">
+              <option value="qoshiq">qoshiq (1 qoshiq)</option>
+              <option value="dona">dona (1 dona)</option>
+              <option value="porsiya">porsiya (1 porsiya)</option>
+              <option value="cho'mich">cho'mich (1 cho'mich)</option>
+              <option value="bo'lak">bo'lak (1 bo'lak)</option>
+              <option value="100 gr">100 gr</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">1 birlik narxi (so'm) *</label>
+            <input type="number" id="ingredient-price" class="form-input" min="0" step="500" required placeholder="Masalan: 2000">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Rasm URL yoki Fayldan yuklash (ixtiyoriy)</label>
+          <input type="text" id="ingredient-image-url" class="form-input" placeholder="/static/uploads/menu/osh.jpg yoki fayl tanlang" style="margin-bottom: 6px;">
+          <input type="file" accept="image/*" class="form-input" onchange="uploadIngredientImage(this)">
+        </div>
+        <button type="submit" class="btn-primary" style="width: 100%; justify-content: center; margin-top: 12px;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+          <span>Masalliqni Saqlash</span>
         </button>
       </form>
     </div>
@@ -1205,6 +1342,6 @@
   <!-- Toast Container -->
   <div class="toast-container" id="toast-container"></div>
 
-  <script src="/static/bitepoint_admin.js?v=20261205b"></script>
+  <script src="/static/bitepoint_admin.js?v=20261205c"></script>
 </body>
 </html>
