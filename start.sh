@@ -12,6 +12,7 @@ done &
 
 BOT_PID=$!
 echo "Bot PID: $BOT_PID"
+export BOT_MANAGED_BY_START_SH=1
 
 # Flask admin panelini ishga tushirish (Render bergan PORT da)
 echo "Admin panel ishga tushirilmoqda (PORT: ${PORT:-5000})..."

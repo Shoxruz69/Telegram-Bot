@@ -162,11 +162,11 @@ async def main():
             logging.warning(f"auto_register_middleware error: {ex}")
         return await handler(event, data)
 
-    # Routerni ulash
-    dp.include_router(start.router)
-    dp.include_router(custom_commands.router)
-    dp.include_router(menu.router)
-    dp.include_router(order.router)
+    # Routerni ulash (qayta ishga tushganda 'already attached' xatosini oldini olish)
+    routers = [start.router, custom_commands.router, menu.router, order.router]
+    for r in routers:
+        r._parent_router = None
+        dp.include_router(r)
 
     # WebApp URL va bot komandalarini sozlash
     try:

@@ -3173,6 +3173,7 @@ supervisor_status = {
     "started": False,
     "lock_acquired": False,
     "running": False,
+    "managed_by": "supervisor",
     "last_started_at": None,
     "recent_logs": []
 }
@@ -3186,6 +3187,7 @@ def api_bot_status():
             "started": supervisor_status["started"],
             "lock_acquired": supervisor_status["lock_acquired"],
             "running": supervisor_status["running"],
+            "managed_by": supervisor_status["managed_by"],
             "last_started_at": supervisor_status["last_started_at"],
             "log_count": len(supervisor_status["recent_logs"])
         },
@@ -3202,6 +3204,13 @@ def ensure_bot_running():
         with _supervisor_lock:
             if not _supervisor_started:
                 _supervisor_started = True
+                if os.getenv("BOT_MANAGED_BY_START_SH") == "1":
+                    supervisor_status["started"] = True
+                    supervisor_status["running"] = True
+                    supervisor_status["managed_by"] = "start.sh"
+                    supervisor_status["last_started_at"] = datetime.now(timezone.utc).isoformat()
+                    supervisor_status["recent_logs"].append("[start.sh] Dedicated bot.py process active; duplicate Gunicorn supervisor skipped.")
+                    return
                 start_bot_supervisor()
 
 @app.before_request
