@@ -75,6 +75,7 @@ class Tenant(db.Model):
     admin_username = db.Column(db.String(50), unique=True, nullable=False)
     admin_password_hash = db.Column(db.String(255), nullable=False)
     pin_migrated = db.Column(db.Integer, default=0)
+    menu_version = db.Column(db.Integer, default=0)
     is_active = db.Column(db.Boolean, default=True)
     created_at = db.Column(db.DateTime, server_default=db.func.now())
 
@@ -386,14 +387,16 @@ with app.app_context():
         except Exception:
             db.session.rollback()
 
-        # Tenants pin_migrated migration
+        # Tenants pin_migrated & menu_version migration
         try:
             tenant_cols = [col['name'] for col in inspector.get_columns('tenants')]
             if 'pin_migrated' not in tenant_cols:
                 db.session.execute(text("ALTER TABLE tenants ADD COLUMN pin_migrated INTEGER DEFAULT 0"))
-                db.session.commit()
+            if 'menu_version' not in tenant_cols:
+                db.session.execute(text("ALTER TABLE tenants ADD COLUMN menu_version INTEGER DEFAULT 0"))
+            db.session.commit()
         except Exception as pmx:
-            print("[tenants pin_migrated migration note]:", pmx)
+            print("[tenants migration note]:", pmx)
             db.session.rollback()
 
         # Seed Admin / Oshxona profili (City Milliy Taomlar) or sync with env
@@ -410,6 +413,7 @@ with app.app_context():
                     admin_telegram_id=env_admin_id,
                     admin_username="admin",
                     pin_migrated=1,
+                    menu_version=0,
                     is_active=True
                 )
                 t1.set_password("0000")
@@ -431,6 +435,60 @@ with app.app_context():
                         print("[Tenant 1 PIN migrated]: Default 4-digit PIN set to 0000")
                     db.session.commit()
                     print(f"[Tenant 1 fully updated for City Milliy Taomlar]: username=@CityMilliyTaomlari_bot")
+
+            # One-time full menu & categories sync for City Milliy Taomlar
+            t1 = Tenant.query.get(1)
+            if t1:
+                try:
+                    from city_menu_data import MENU_VERSION, CATEGORIES, MENU_ITEMS, get_image_url
+                    if (t1.menu_version or 0) < MENU_VERSION:
+                        print(f"[Menu Sync]: Updating Tenant 1 menu to version {MENU_VERSION} ({len(CATEGORIES)} categories, {len(MENU_ITEMS)} items)...")
+                        Cart.query.filter_by(tenant_id=1).delete(synchronize_session=False)
+                        Promotion.query.filter_by(tenant_id=1).update(
+                            {Promotion.category_id: None, Promotion.menu_item_id: None},
+                            synchronize_session=False
+                        )
+                        Menu.query.filter_by(tenant_id=1).delete(synchronize_session=False)
+                        Category.query.filter_by(tenant_id=1).delete(synchronize_session=False)
+                        db.session.flush()
+
+                        cat_key_to_id = {}
+                        for c_key, c_uz, c_ru, c_en in CATEGORIES:
+                            cat_obj = Category(
+                                tenant_id=1,
+                                name=c_uz,
+                                name_ru=c_ru,
+                                name_en=c_en
+                            )
+                            db.session.add(cat_obj)
+                            db.session.flush()
+                            cat_key_to_id[c_key] = cat_obj.id
+
+                        for c_key, n_uz, n_ru, n_en, d_uz, d_ru, d_en, price, img_key in MENU_ITEMS:
+                            cat_id = cat_key_to_id.get(c_key)
+                            if not cat_id:
+                                continue
+                            db.session.add(Menu(
+                                tenant_id=1,
+                                category_id=cat_id,
+                                name=n_uz,
+                                name_ru=n_ru,
+                                name_en=n_en,
+                                description=d_uz,
+                                description_ru=d_ru,
+                                description_en=d_en,
+                                price=price,
+                                old_price=0,
+                                image_url=get_image_url(img_key),
+                                is_available=True
+                            ))
+
+                        t1.menu_version = MENU_VERSION
+                        db.session.commit()
+                        print(f"[Menu Sync]: City Milliy Taomlar menu v{MENU_VERSION} synced successfully!")
+                except Exception as mse:
+                    print("[Menu Sync error]:", mse)
+                    db.session.rollback()
         except Exception as te:
             print("[Tenant seed error]:", te)
 

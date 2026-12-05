@@ -328,22 +328,35 @@ async def init_db():
                 """, (primary_token, env_admin_id))
                 await db.commit()
 
-        # 6. Mavjud kategoriyalar yoki menyu bo'sh bo'lsa boshlang'ich ma'lumotlar qo'shish
+        # 6. Mavjud kategoriyalar yoki menyu bo'sh bo'lsa City Milliy Taomlar katalogini yuklash
         async with db.execute('SELECT COUNT(*) FROM categories WHERE tenant_id = 1') as cursor:
             count = (await cursor.fetchone())[0]
             if count == 0:
-                await db.execute("INSERT INTO categories (tenant_id, name) VALUES (1, 'Fast Food'), (1, 'Ichimliklar'), (1, 'Shirinliklar')")
-                await db.commit()
-                
-        async with db.execute('SELECT COUNT(*) FROM menu WHERE tenant_id = 1') as cursor:
-            count = (await cursor.fetchone())[0]
-            if count == 0:
-                await db.executemany("INSERT INTO menu (tenant_id, category_id, name, description, price, image_url) VALUES (1, ?, ?, ?, ?, ?)", [
-                    (1, 'Lavash', 'Mol go''shtidan lavash', 25000, 'https://via.placeholder.com/150'),
-                    (1, 'Gamburger', 'Katta gamburger', 20000, 'https://via.placeholder.com/150'),
-                    (2, 'Coca Cola 1L', 'Muzdek kola', 10000, 'https://via.placeholder.com/150'),
-                    (3, 'Medovik', 'Asalli tort', 15000, 'https://via.placeholder.com/150')
-                ])
+                try:
+                    from city_menu_data import CATEGORIES, MENU_ITEMS, get_image_url
+                    cat_key_to_id = {}
+                    for c_key, c_uz, c_ru, c_en in CATEGORIES:
+                        await db.execute(
+                            "INSERT INTO categories (tenant_id, name, name_ru, name_en) VALUES (1, ?, ?, ?)",
+                            (c_uz, c_ru, c_en)
+                        )
+                    await db.commit()
+                    async with db.execute('SELECT id, name FROM categories WHERE tenant_id = 1') as ccur:
+                        rows = await ccur.fetchall()
+                        name_to_id = {r[1]: r[0] for r in rows}
+                        for c_key, c_uz, _, _ in CATEGORIES:
+                            if c_uz in name_to_id:
+                                cat_key_to_id[c_key] = name_to_id[c_uz]
+                    for c_key, n_uz, n_ru, n_en, d_uz, d_ru, d_en, price, img_key in MENU_ITEMS:
+                        cid = cat_key_to_id.get(c_key)
+                        if cid:
+                            await db.execute(
+                                "INSERT INTO menu (tenant_id, category_id, name, name_ru, name_en, description, description_ru, description_en, price, image_url) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                                (cid, n_uz, n_ru, n_en, d_uz, d_ru, d_en, price, get_image_url(img_key))
+                            )
+                    await db.commit()
+                except Exception as seed_ex:
+                    print(f"[PG Menu seed note]: {seed_ex}")
         # 8. tenants_backup.json dan tiklash (agar Render konteyneri qayta ishga tushsa)
         if os.path.exists(BACKUP_FILE):
             try:
