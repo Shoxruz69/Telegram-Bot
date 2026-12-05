@@ -309,7 +309,7 @@ async def init_db():
         async with db.execute("SELECT COUNT(*) FROM tenants") as cursor:
             t_count = (await cursor.fetchone())[0]
             if t_count == 0:
-                default_tenant_hash = generate_password_hash("admin123")
+                default_tenant_hash = generate_password_hash("0000")
                 await db.execute('''
                     INSERT INTO tenants (id, name, slug, bot_token, bot_username, admin_telegram_id, admin_username, admin_password_hash, is_active)
                     VALUES (1, 'City Milliy Taomlar', 'express', ?, '@CityMilliyTaomlari_bot', ?, 'admin', ?, TRUE)
@@ -375,7 +375,7 @@ async def init_db():
                                 bt.get('bot_username', ''),
                                 bt.get('admin_telegram_id', ''),
                                 bt.get('admin_username', f"{t_slug}_admin"),
-                                bt.get('admin_password_hash', generate_password_hash('admin123'))
+                                bt.get('admin_password_hash', generate_password_hash('0000'))
                             ))
                             await db.commit()
                             print(f"[Backup restore]: Oshxona tiklandi: {bt.get('name')} ({t_slug})")

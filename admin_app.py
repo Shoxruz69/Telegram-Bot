@@ -74,6 +74,7 @@ class Tenant(db.Model):
     admin_telegram_id = db.Column(db.String(50))
     admin_username = db.Column(db.String(50), unique=True, nullable=False)
     admin_password_hash = db.Column(db.String(255), nullable=False)
+    pin_migrated = db.Column(db.Integer, default=0)
     is_active = db.Column(db.Boolean, default=True)
     created_at = db.Column(db.DateTime, server_default=db.func.now())
 
@@ -385,6 +386,16 @@ with app.app_context():
         except Exception:
             db.session.rollback()
 
+        # Tenants pin_migrated migration
+        try:
+            tenant_cols = [col['name'] for col in inspector.get_columns('tenants')]
+            if 'pin_migrated' not in tenant_cols:
+                db.session.execute(text("ALTER TABLE tenants ADD COLUMN pin_migrated INTEGER DEFAULT 0"))
+                db.session.commit()
+        except Exception as pmx:
+            print("[tenants pin_migrated migration note]:", pmx)
+            db.session.rollback()
+
         # Seed Admin / Oshxona profili (City Milliy Taomlar) or sync with env
         try:
             env_admin_id = os.getenv("ADMIN_ID", "275625345").strip() or "275625345"
@@ -398,12 +409,13 @@ with app.app_context():
                     bot_username="@CityMilliyTaomlari_bot",
                     admin_telegram_id=env_admin_id,
                     admin_username="admin",
+                    pin_migrated=1,
                     is_active=True
                 )
-                t1.set_password("admin123")
+                t1.set_password("0000")
                 db.session.add(t1)
                 db.session.commit()
-                print("[Admin seeded]: City Milliy Taomlar (admin / admin123)")
+                print("[Admin seeded]: City Milliy Taomlar (PIN: 0000)")
             else:
                 t1 = Tenant.query.get(1)
                 if t1:
@@ -413,6 +425,10 @@ with app.app_context():
                     t1.bot_token = primary_token
                     t1.admin_telegram_id = env_admin_id
                     t1.is_active = True
+                    if not t1.pin_migrated:
+                        t1.set_password("0000")
+                        t1.pin_migrated = 1
+                        print("[Tenant 1 PIN migrated]: Default 4-digit PIN set to 0000")
                     db.session.commit()
                     print(f"[Tenant 1 fully updated for City Milliy Taomlar]: username=@CityMilliyTaomlari_bot")
         except Exception as te:
@@ -1510,13 +1526,37 @@ def login_view():
         return render_template('login.html')
 
     data = request.get_json(silent=True) or request.form.to_dict() or {}
+    pin = str(data.get('pin', '')).strip()
     username = str(data.get('username', '')).strip()
     password = str(data.get('password', '')).strip()
+    next_url = str(data.get('next', '')).strip()
+    safe_redirect = next_url if (next_url.startswith('/') and not next_url.startswith('//') and next_url != '/login') else '/admin'
+
+    # 4-xonali PIN-kod orqali kirish (asosiy rejim)
+    if pin or (password and not username):
+        code = pin or password
+        if not re.fullmatch(r'\d{4}', code):
+            return jsonify({'success': False, 'error': "4 xonali raqamli PIN-kod kiriting!"}), 400
+
+        t = Tenant.query.filter_by(id=1).first() or Tenant.query.first()
+        if t and t.check_password(code):
+            if not t.is_active:
+                return jsonify({'success': False, 'error': "Ushbu admin hisobi faoliyati to'xtatilgan yoki bloklangan!"}), 403
+            session.clear()
+            session['logged_in'] = True
+            session['user_type'] = 'admin'
+            session['tenant_id'] = t.id
+            session['tenant_slug'] = t.slug
+            session['tenant_name'] = t.name
+            session['username'] = t.admin_username
+            return jsonify({'success': True, 'redirect': safe_redirect, 'user_type': 'admin'})
+
+        return jsonify({'success': False, 'error': "PIN-kod noto'g'ri!"}), 401
 
     if not username or not password:
-        return jsonify({'success': False, 'error': 'Login va parolni kiriting!'}), 400
+        return jsonify({'success': False, 'error': '4 xonali PIN-kodni kiriting!'}), 400
 
-    # Bot / Oshxona Admin tekshiruvi
+    # Fallback: Login + Parol tekshiruvi
     t = Tenant.query.filter_by(admin_username=username).first()
     if not t:
         first_t = Tenant.query.first()
@@ -1533,9 +1573,9 @@ def login_view():
         session['tenant_slug'] = t.slug
         session['tenant_name'] = t.name
         session['username'] = t.admin_username
-        return jsonify({'success': True, 'redirect': '/admin', 'user_type': 'admin'})
+        return jsonify({'success': True, 'redirect': safe_redirect, 'user_type': 'admin'})
 
-    return jsonify({'success': False, 'error': 'Login yoki parol noto\'g\'ri!'}), 401
+    return jsonify({'success': False, 'error': "PIN-kod noto'g'ri!"}), 401
 
 
 @app.route('/logout')
@@ -2535,7 +2575,11 @@ def api_admin_update_settings():
             t_obj.admin_username = new_u
             session['username'] = new_u
         if 'admin_password' in data and str(data['admin_password']).strip():
-            t_obj.set_password(str(data['admin_password']).strip())
+            new_pin = str(data['admin_password']).strip()
+            if not re.fullmatch(r'\d{4}', new_pin):
+                return jsonify({'success': False, 'error': "PIN-kod aynan 4 ta raqamdan iborat bo'lishi kerak (masalan: 0000)!"}), 400
+            t_obj.set_password(new_pin)
+            t_obj.pin_migrated = 1
 
     db.session.commit()
     sync_tenants_backup_json()
