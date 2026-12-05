@@ -2947,6 +2947,14 @@ function clearPosCart() {
   updatePosCartUI();
 }
 
+function getPosItemPrice(entry) {
+  if (!entry) return 0;
+  if (entry.customPrice !== undefined && entry.customPrice !== null && !isNaN(entry.customPrice)) {
+    return Math.max(0, Number(entry.customPrice));
+  }
+  return Number(entry.dish?.price || 0);
+}
+
 function updatePosCartUI() {
   const itemsContainer = document.getElementById('pos-cart-items');
   const badgeEl = document.getElementById('pos-cart-badge');
@@ -2960,7 +2968,7 @@ function updatePosCartUI() {
 
   cartEntries.forEach(item => {
     totalQty += item.qty;
-    totalPrice += item.dish.price * item.qty;
+    totalPrice += getPosItemPrice(item) * item.qty;
   });
 
   if (badgeEl) badgeEl.textContent = totalQty;
@@ -2982,7 +2990,10 @@ function updatePosCartUI() {
 
   itemsContainer.innerHTML = cartEntries.map(entry => {
     const d = entry.dish;
-    const subtotal = d.price * entry.qty;
+    const unitPrice = getPosItemPrice(entry);
+    const origPrice = Number(d.price || 0);
+    const isEdited = unitPrice !== origPrice;
+    const subtotal = unitPrice * entry.qty;
     const dName = getDishName(d);
 
     return `
@@ -3001,12 +3012,124 @@ function updatePosCartUI() {
           </div>
           <div style="text-align: right;">
             <div class="pos-cart-item-subtotal">${formatPrice(subtotal)}</div>
-            <div class="pos-cart-item-price">${formatPrice(d.price)} / dona</div>
+            <div class="pos-cart-item-price">${isEdited ? `<s style="opacity: 0.6; margin-right: 4px;">${origPrice.toLocaleString()}</s>` : ''}${formatPrice(unitPrice)} / dona</div>
           </div>
         </div>
       </div>
     `;
   }).join('');
+}
+
+function updatePosCheckoutSummary() {
+  const entries = Object.values(state.posCart);
+  let totalQty = 0;
+  let totalPrice = 0;
+  entries.forEach(e => {
+    totalQty += e.qty;
+    totalPrice += getPosItemPrice(e) * e.qty;
+  });
+
+  const sumItems = document.getElementById('pos-modal-summary-items');
+  const sumTotal = document.getElementById('pos-modal-summary-total');
+  if (sumItems) sumItems.textContent = `${totalQty} ta`;
+  if (sumTotal) sumTotal.textContent = formatPrice(totalPrice);
+}
+
+function renderPosCheckoutPriceEditor() {
+  const container = document.getElementById('pos-checkout-price-list');
+  if (!container) return;
+  const entries = Object.values(state.posCart);
+
+  container.innerHTML = entries.map((entry, idx) => {
+    const d = entry.dish;
+    const dName = getDishName(d);
+    const origPrice = Number(d.price || 0);
+    const unitPrice = getPosItemPrice(entry);
+    const subtotal = unitPrice * entry.qty;
+    const isEdited = unitPrice !== origPrice;
+
+    return `
+      <div class="pos-price-edit-row${isEdited ? ' edited' : ''}" id="pos-price-row-${d.id}">
+        <div class="pos-price-edit-info">
+          <div class="pos-price-edit-name">${idx + 1}. ${dName} <span class="pos-price-edit-qty">×${entry.qty}</span></div>
+          <div class="pos-price-edit-meta">
+            <span id="pos-edit-orig-${d.id}" class="pos-price-orig-badge" style="display: ${isEdited ? 'inline-flex' : 'none'};">
+              Asl: <s>${origPrice.toLocaleString()}</s>
+            </span>
+            <span id="pos-edit-sub-${d.id}" class="pos-price-edit-sub">= ${formatPrice(subtotal)}</span>
+          </div>
+        </div>
+        <div class="pos-price-edit-controls">
+          <input
+            type="number"
+            min="0"
+            step="500"
+            inputmode="numeric"
+            class="pos-price-edit-input"
+            id="pos-price-input-${d.id}"
+            value="${unitPrice}"
+            onfocus="this.select()"
+            oninput="updatePosItemPrice(${d.id}, this.value)"
+            onblur="finalizePosItemPrice(${d.id}, this)"
+            onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}"
+          >
+          <span class="pos-price-edit-unit">so'm</span>
+          <button
+            type="button"
+            class="pos-price-reset-btn"
+            id="pos-price-reset-${d.id}"
+            style="visibility: ${isEdited ? 'visible' : 'hidden'};"
+            onclick="resetPosItemPrice(${d.id})"
+            title="Asl narxga qaytarish (${origPrice.toLocaleString()} so'm)"
+          >↺</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function updatePosItemPrice(dishId, rawVal) {
+  const entry = state.posCart[dishId];
+  if (!entry) return;
+  const cleaned = String(rawVal ?? '').replace(/[^\d]/g, '');
+  const parsed = cleaned === '' ? 0 : Math.max(0, parseInt(cleaned, 10));
+  entry.customPrice = parsed;
+
+  const origPrice = Number(entry.dish.price || 0);
+  const isEdited = parsed !== origPrice;
+  const rowEl = document.getElementById(`pos-price-row-${dishId}`);
+  const origEl = document.getElementById(`pos-edit-orig-${dishId}`);
+  const subEl = document.getElementById(`pos-edit-sub-${dishId}`);
+  const resetBtn = document.getElementById(`pos-price-reset-${dishId}`);
+
+  if (rowEl) rowEl.classList.toggle('edited', isEdited);
+  if (origEl) origEl.style.display = isEdited ? 'inline-flex' : 'none';
+  if (subEl) subEl.textContent = `= ${formatPrice(parsed * entry.qty)}`;
+  if (resetBtn) resetBtn.style.visibility = isEdited ? 'visible' : 'hidden';
+
+  updatePosCheckoutSummary();
+  updatePosCartUI();
+}
+
+function finalizePosItemPrice(dishId, inputEl) {
+  const entry = state.posCart[dishId];
+  if (!entry || !inputEl) return;
+  if (String(inputEl.value).trim() === '') {
+    const origPrice = Number(entry.dish.price || 0);
+    delete entry.customPrice;
+    inputEl.value = origPrice;
+    updatePosItemPrice(dishId, origPrice);
+  }
+}
+
+function resetPosItemPrice(dishId) {
+  const entry = state.posCart[dishId];
+  if (!entry) return;
+  const origPrice = Number(entry.dish.price || 0);
+  delete entry.customPrice;
+  const inputEl = document.getElementById(`pos-price-input-${dishId}`);
+  if (inputEl) inputEl.value = origPrice;
+  updatePosItemPrice(dishId, origPrice);
 }
 
 function openPosCheckoutModal() {
@@ -3015,17 +3138,9 @@ function openPosCheckoutModal() {
     showToast("Savat bo'sh!", "error");
     return;
   }
-  let totalQty = 0;
-  let totalPrice = 0;
-  entries.forEach(e => {
-    totalQty += e.qty;
-    totalPrice += e.dish.price * e.qty;
-  });
 
-  const sumItems = document.getElementById('pos-modal-summary-items');
-  const sumTotal = document.getElementById('pos-modal-summary-total');
-  if (sumItems) sumItems.textContent = `${totalQty} ta`;
-  if (sumTotal) sumTotal.textContent = formatPrice(totalPrice);
+  renderPosCheckoutPriceEditor();
+  updatePosCheckoutSummary();
 
   const modal = document.getElementById('pos-checkout-modal');
   if (modal) modal.classList.add('active');
@@ -3073,7 +3188,7 @@ async function submitPosOrder(e) {
   const itemsPayload = Object.values(state.posCart).map(item => ({
     id: item.dish.id,
     name: item.dish.name,
-    price: item.dish.price,
+    price: getPosItemPrice(item),
     qty: item.qty
   }));
 

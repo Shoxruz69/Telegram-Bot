@@ -1713,7 +1713,14 @@ def api_admin_pos_order():
                 menu_item = Menu.query.get(item_id)
 
             name = menu_item.name if menu_item else str(item.get('name', "Noma'lum taom"))
-            price = menu_item.price if menu_item else int(item.get('price', 0))
+            raw_price = item.get('price', None)
+            if raw_price is not None and str(raw_price).strip() != '':
+                try:
+                    price = max(0, int(float(str(raw_price).replace(' ', '').replace(',', ''))))
+                except (ValueError, TypeError):
+                    price = menu_item.price if menu_item else 0
+            else:
+                price = menu_item.price if menu_item else 0
             subtotal = price * qty
             total_amount += subtotal
 
