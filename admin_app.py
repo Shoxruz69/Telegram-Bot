@@ -1044,7 +1044,7 @@ def api_data():
 
     return jsonify({
         'restaurant_name': tenant_obj.name if tenant_obj else "City Milliy Taomlar",
-        'logo_url': (setting.welcome_image if setting and setting.welcome_image else '/static/cafe_logo.png'),
+        'logo_url': (setting.welcome_image if setting and setting.welcome_image else '/static/cafe_logo.png?v=20261205d'),
         'categories': [{
             'id': c.id, 
             'name': c.name,
@@ -3267,8 +3267,8 @@ def call_redirect():
     <style>
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: #0F172A;
-            color: #F8FAFC;
+            background: #F3F8F5;
+            color: #0F2318;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -3279,17 +3279,17 @@ def call_redirect():
             text-align: center;
         }
         .card {
-            background: #1E293B;
-            border: 1px solid rgba(255, 192, 67, 0.3);
+            background: #FFFFFF;
+            border: 1.5px solid #CBE3D5;
             border-radius: 20px;
             padding: 32px 24px;
             max-width: 360px;
             width: 100%;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            box-shadow: 0 12px 32px rgba(6, 107, 50, 0.14);
         }
         .icon { font-size: 52px; margin-bottom: 12px; }
-        h2 { font-size: 20px; margin: 0 0 8px 0; color: #FFC043; }
-        p { font-size: 14px; color: #94A3B8; margin: 0 0 24px 0; }
+        h2 { font-size: 20px; margin: 0 0 8px 0; color: #066B32; }
+        p { font-size: 14px; color: #52685B; margin: 0 0 24px 0; }
         .btn-call {
             display: inline-flex;
             align-items: center;

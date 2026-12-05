@@ -492,7 +492,7 @@ const i18n = {
 // Global App State
 const state = {
   lang: localStorage.getItem('bitepoint_lang') || 'uz',
-  theme: localStorage.getItem('bitepoint_theme') || 'dark',
+  theme: localStorage.getItem('bitepoint_theme') || 'light',
   currentTab: 'orders',       // 'orders' | 'menu' | 'categories' | 'promotions' | 'accounting' | 'settings'
   promoSubTab: 'promos',      // 'promos' | 'promocodes'
   orderStatusFilter: 'all',    // 'all' | 'process' | 'completed' | 'cancelled'
@@ -790,6 +790,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initNavigation();
   initSearchAndFilters();
   initAudioToggle();
+  enhanceCustomSelects();
   
   // Initial data load
   fetchOrders(true);
@@ -1281,9 +1282,9 @@ function openOrderDetailsModal(orderId) {
     if (order.receipt_image) {
       modalReceiptBox.style.display = 'block';
       modalReceiptBox.innerHTML = `
-        <div style="background: rgba(255, 192, 67, 0.15); border: 1px solid var(--border-gold); padding: 12px; border-radius: 10px; display: flex; align-items: center; justify-content: space-between;">
-          <span style="font-size: 13px; font-weight: 700; color: var(--gold-dark);">${t('modal_card_receipt_alert')}</span>
-          <button style="padding: 6px 14px; background: #FFC043; color: #1E293B; border: none; border-radius: 8px; font-weight: bold; cursor: pointer;" onclick="openReceiptModal('/static/uploads/receipts/${order.receipt_image}')">${t('modal_view_receipt')}</button>
+        <div style="background: rgba(6, 107, 50, 0.1); border: 1px solid var(--border-gold); padding: 12px; border-radius: 10px; display: flex; align-items: center; justify-content: space-between;">
+          <span style="font-size: 13px; font-weight: 700; color: var(--gold-primary);">${t('modal_card_receipt_alert')}</span>
+          <button style="padding: 6px 14px; background: #066B32; color: #FFFFFF; border: none; border-radius: 8px; font-weight: bold; cursor: pointer;" onclick="openReceiptModal('/static/uploads/receipts/${order.receipt_image}')">${t('modal_view_receipt')}</button>
         </div>
       `;
     } else {
@@ -1848,6 +1849,9 @@ function openDishModal(dishId = null, initialMode = 'ready') {
     setDishModalMode(initialMode === 'builder' ? 'builder' : 'ready');
   }
 
+  refreshCustomSelect(catSelect);
+  refreshCustomSelect(document.getElementById('ingredient-unit'));
+
   if (modal) modal.classList.add('active');
 }
 
@@ -1870,6 +1874,7 @@ function openIngredientEditModal(ingId) {
       unitSel.appendChild(opt);
     }
     unitSel.value = ing.unit || 'dona';
+    refreshCustomSelect(unitSel);
   }
   document.getElementById('ingredient-price').value = ing.price || 0;
   document.getElementById('ingredient-image-url').value = ing.image_url || '';
@@ -1966,6 +1971,7 @@ async function deleteIngredient(ingId) {
 }
 
 function closeDishModal() {
+  closeAllCustomSelects();
   const modal = document.getElementById('dish-modal-overlay');
   if (modal) modal.classList.remove('active');
 }
@@ -2284,7 +2290,7 @@ function renderPromotionsView() {
             <span class="dot"></span>
             <span>${p.is_active ? t('active_promo') : t('inactive_promo')}</span>
           </span>
-          <span style="font-size: 16px; font-weight: 800; color: #D97706;">-${p.discount_percent}%</span>
+          <span style="font-size: 16px; font-weight: 800; color: var(--gold-primary);">-${p.discount_percent}%</span>
         </div>
         <div>
           <h4 style="font-size: 16px; font-weight: 700; margin-bottom: 4px;">${pTitle}</h4>
@@ -2443,7 +2449,7 @@ function renderPromoCodesView() {
         </div>
         <div>
           <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
-            <div style="width: 28px; height: 28px; border-radius: 6px; background: rgba(212, 175, 55, 0.15); display: flex; align-items: center; justify-content: center; color: var(--gold-primary);">
+            <div style="width: 28px; height: 28px; border-radius: 6px; background: rgba(6, 107, 50, 0.14); display: flex; align-items: center; justify-content: center; color: var(--gold-primary);">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z"></path><line x1="13" y1="5" x2="13" y2="19" stroke-dasharray="2 2"></line></svg>
             </div>
             <span style="font-size: 18px; font-weight: 800; font-family: monospace; letter-spacing: 1.5px; color: var(--gold-primary);">${p.code}</span>
@@ -2739,7 +2745,7 @@ function updateBotPreview() {
   if (imgVal) {
     previewImg.src = imgVal;
   } else {
-    previewImg.src = '/static/cafe_logo.png';
+    previewImg.src = '/static/cafe_logo.png?v=20261205d';
   }
 
   // Update Preview Text
@@ -2884,7 +2890,7 @@ function renderBotCommands(commands) {
       : (cmd.reply_text || '—');
 
     const imageHtml = cmd.reply_image
-      ? `<a href="${cmd.reply_image}" target="_blank" style="display: inline-flex; align-items: center; gap: 4px; color: #D4AF37; text-decoration: none; font-size: 12px;">
+      ? `<a href="${cmd.reply_image}" target="_blank" style="display: inline-flex; align-items: center; gap: 4px; color: var(--gold-primary); text-decoration: none; font-size: 12px;">
            <img src="${cmd.reply_image}" style="width: 24px; height: 24px; border-radius: 4px; object-fit: cover;" onerror="this.style.display='none'">
            <span>Ko'rish</span>
          </a>`
@@ -2893,7 +2899,7 @@ function renderBotCommands(commands) {
     return `
       <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
         <td style="padding: 12px 14px;">
-          <span style="display: inline-block; background: rgba(212, 175, 55, 0.15); color: #D4AF37; border: 1px solid rgba(212, 175, 55, 0.3); padding: 3px 8px; border-radius: 6px; font-weight: 700; font-size: 13px; font-family: monospace;">
+          <span style="display: inline-block; background: rgba(6, 107, 50, 0.14); color: var(--gold-primary); border: 1px solid rgba(6, 107, 50, 0.3); padding: 3px 8px; border-radius: 6px; font-weight: 700; font-size: 13px; font-family: monospace;">
             /${escapeHtml(cmd.command)}
           </span>
         </td>
@@ -3775,7 +3781,7 @@ function openPrintReceiptModal(order) {
   preview.innerHTML = `
     <div style="display: flex; flex-direction: column; align-items: center; gap: 16px;">
       <div>
-        <div style="text-align: center; color: #F59E0B; font-size: 12px; font-weight: 700; margin-bottom: 6px;">🍳 OSHXONA CHEKI (1-NUSXA)</div>
+        <div style="text-align: center; color: #86EFAC; font-size: 12px; font-weight: 700; margin-bottom: 6px;">🍳 OSHXONA CHEKI (1-NUSXA)</div>
         <div class="thermal-paper-slip font-${curFont} ${densityClass}">
           ${kitchenHtml}
         </div>
@@ -4034,4 +4040,146 @@ ${itemsText}
 function shareSelectedOrderToTelegram() {
   if (!state.selectedOrder) return;
   shareOrderToTelegram(state.selectedOrder.id);
+}
+
+// ==========================================================================
+// CUSTOM GREEN DROPDOWN ENHANCEMENT (Replaces native OS blue <select>)
+// ==========================================================================
+
+let _customSelectGlobalBound = false;
+
+function closeAllCustomSelects(exceptWrapper = null) {
+  document.querySelectorAll('.custom-select-wrapper.open').forEach(w => {
+    if (w !== exceptWrapper) {
+      w.classList.remove('open', 'open-up');
+      const trig = w.querySelector('.custom-select-trigger');
+      if (trig) trig.setAttribute('aria-expanded', 'false');
+    }
+  });
+}
+
+function refreshCustomSelect(selectEl) {
+  if (!selectEl) return;
+  let wrapper = selectEl.closest('.custom-select-wrapper');
+  if (!wrapper) {
+    enhanceCustomSelect(selectEl);
+    wrapper = selectEl.closest('.custom-select-wrapper');
+  }
+  if (!wrapper) return;
+
+  const labelEl = wrapper.querySelector('.custom-select-label');
+  const menuEl = wrapper.querySelector('.custom-select-menu');
+  if (!labelEl || !menuEl) return;
+
+  const opts = Array.from(selectEl.options);
+  const selectedOpt = opts.find(o => o.value === selectEl.value) || opts[0];
+  labelEl.textContent = selectedOpt ? selectedOpt.textContent : 'Tanlang...';
+
+  menuEl.innerHTML = '';
+  opts.forEach(opt => {
+    const isSel = opt.value === selectEl.value;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'custom-select-option' + (isSel ? ' selected' : '');
+    btn.setAttribute('role', 'option');
+    btn.setAttribute('aria-selected', isSel ? 'true' : 'false');
+    btn.dataset.value = opt.value;
+    btn.innerHTML = `
+      <span>${escapeHtml(opt.textContent)}</span>
+      <svg class="custom-select-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+    `;
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      selectEl.value = opt.value;
+      selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+      refreshCustomSelect(selectEl);
+      closeAllCustomSelects();
+    });
+    menuEl.appendChild(btn);
+  });
+}
+
+function enhanceCustomSelect(selectEl) {
+  if (!selectEl || selectEl.dataset.customEnhanced === '1') return;
+  selectEl.dataset.customEnhanced = '1';
+
+  const wrapper = document.createElement('div');
+  wrapper.className = 'custom-select-wrapper';
+  selectEl.parentNode.insertBefore(wrapper, selectEl);
+  wrapper.appendChild(selectEl);
+  selectEl.style.display = 'none';
+
+  const trigger = document.createElement('button');
+  trigger.type = 'button';
+  trigger.className = 'custom-select-trigger';
+  trigger.setAttribute('aria-haspopup', 'listbox');
+  trigger.setAttribute('aria-expanded', 'false');
+  trigger.innerHTML = `
+    <span class="custom-select-label"></span>
+    <svg class="custom-select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+  `;
+
+  const menu = document.createElement('div');
+  menu.className = 'custom-select-menu';
+  menu.setAttribute('role', 'listbox');
+
+  wrapper.appendChild(trigger);
+  wrapper.appendChild(menu);
+
+  trigger.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const willOpen = !wrapper.classList.contains('open');
+    closeAllCustomSelects(wrapper);
+    if (willOpen) {
+      refreshCustomSelect(selectEl);
+      // Decide open direction so menu is never clipped inside modal
+      const rect = trigger.getBoundingClientRect();
+      const modalContainer = wrapper.closest('.modal-container');
+      const bottomLimit = modalContainer ? modalContainer.getBoundingClientRect().bottom : window.innerHeight;
+      const topLimit = modalContainer ? modalContainer.getBoundingClientRect().top : 0;
+      const spaceBelow = bottomLimit - rect.bottom;
+      const spaceAbove = rect.top - topLimit;
+      wrapper.classList.toggle('open-up', spaceBelow < 165 && spaceAbove > spaceBelow);
+      wrapper.classList.add('open');
+      trigger.setAttribute('aria-expanded', 'true');
+    } else {
+      wrapper.classList.remove('open', 'open-up');
+      trigger.setAttribute('aria-expanded', 'false');
+    }
+  });
+
+  trigger.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeAllCustomSelects();
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const opts = Array.from(selectEl.options);
+      if (!opts.length) return;
+      const idx = Math.max(0, opts.findIndex(o => o.value === selectEl.value));
+      const next = e.key === 'ArrowDown' ? (idx + 1) % opts.length : (idx - 1 + opts.length) % opts.length;
+      selectEl.value = opts[next].value;
+      selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+      refreshCustomSelect(selectEl);
+    }
+  });
+
+  selectEl.addEventListener('change', () => refreshCustomSelect(selectEl));
+  refreshCustomSelect(selectEl);
+}
+
+function enhanceCustomSelects() {
+  document.querySelectorAll('select.form-select').forEach(enhanceCustomSelect);
+  if (!_customSelectGlobalBound) {
+    _customSelectGlobalBound = true;
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.custom-select-wrapper')) {
+        closeAllCustomSelects();
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeAllCustomSelects();
+    });
+  }
 }

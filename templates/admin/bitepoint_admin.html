@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>City Milliy Taomlar — Admin Panel</title>
-  <link rel="stylesheet" href="/static/bitepoint_admin.css?v=20261205c">
-  <link rel="icon" href="/static/cafe_logo.png" type="image/png">
+  <link rel="stylesheet" href="/static/bitepoint_admin.css?v=20261205d">
+  <link rel="icon" href="/static/cafe_logo.png?v=20261205d" type="image/png">
 </head>
 <body>
 
@@ -18,7 +18,7 @@
       <div>
         <!-- Brand Logo -->
         <a href="/admin" class="brand-logo">
-          <img src="/static/cafe_logo.png" alt="City Milliy Taomlar" class="brand-logo-img">
+          <img src="/static/cafe_logo.png?v=20261205d" alt="City Milliy Taomlar" class="brand-logo-img">
           <div>
             <div class="brand-name" id="sidebar-brand-name">City Milliy Taomlar</div>
             <div class="brand-sub">Admin Panel</div>
@@ -663,8 +663,8 @@
                   <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
                     <label class="form-label" style="font-weight: 700; margin: 0;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: middle; margin-right: 4px;"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg> /start Xabari Matni</label>
                     <div style="display: flex; gap: 6px;">
-                      <button type="button" class="badge" onclick="insertBotTag('{ism}')" style="cursor: pointer; background: rgba(212,175,55,0.15); border: 1px solid rgba(212,175,55,0.3); color: #D4AF37; font-size: 11px; border-radius: 4px; padding: 2px 6px;">+ {ism}</button>
-                      <button type="button" class="badge" onclick="insertBotTag('{oshxona}')" style="cursor: pointer; background: rgba(212,175,55,0.15); border: 1px solid rgba(212,175,55,0.3); color: #D4AF37; font-size: 11px; border-radius: 4px; padding: 2px 6px;">+ {oshxona}</button>
+                      <button type="button" class="badge" onclick="insertBotTag('{ism}')" style="cursor: pointer; background: rgba(6,107,50,0.12); border: 1px solid rgba(6,107,50,0.3); color: var(--gold-primary); font-size: 11px; border-radius: 6px; padding: 3px 8px; font-weight: 700;">+ {ism}</button>
+                      <button type="button" class="badge" onclick="insertBotTag('{oshxona}')" style="cursor: pointer; background: rgba(6,107,50,0.12); border: 1px solid rgba(6,107,50,0.3); color: var(--gold-primary); font-size: 11px; border-radius: 6px; padding: 3px 8px; font-weight: 700;">+ {oshxona}</button>
                     </div>
                   </div>
                   <textarea id="bot-welcome-text" class="form-input" rows="8" placeholder="Masalan: ☕ {oshxona} botiga xush kelibsiz, {ism}!&#10;&#10;🚀 Biz eng mazali taomlarni tez fursatda yetkazamiz!&#10;&#10;Buyurtma berish uchun pastdagi Menyuni bosing:" oninput="updateBotPreview()" style="font-family: inherit; resize: vertical; line-height: 1.5;"></textarea>
@@ -686,7 +686,7 @@
                   <!-- Telegram bubble -->
                   <div style="background: #1e2c3a; border-radius: 12px; overflow: hidden; border: 1px solid #2b394a;">
                     <div id="preview-image-container" style="width: 100%; height: 180px; overflow: hidden; background: #111; display: flex; align-items: center; justify-content: center;">
-                      <img id="preview-bot-image" src="/static/cafe_logo.png" style="width: 100%; height: 100%; object-fit: cover;" onerror="this.src='/static/cafe_logo.png'">
+                      <img id="preview-bot-image" src="/static/cafe_logo.png?v=20261205d" style="width: 100%; height: 100%; object-fit: contain; background: #FFFFFF;" onerror="this.src='/static/cafe_logo.png?v=20261205d'">
                     </div>
                     <div style="padding: 12px 14px;">
                       <div id="preview-bot-text" style="font-size: 13px; line-height: 1.5; color: #e4ecf2; white-space: pre-wrap; word-break: break-word;">✨ City Milliy Taomlar botiga xush kelibsiz, Shohrux!
@@ -1158,7 +1158,7 @@
         <div class="form-group" style="margin-bottom: 14px;">
           <label class="form-label" style="font-weight: 700;">Buyruq Nomi (Telegram Command)</label>
           <div style="display: flex; align-items: center; gap: 6px;">
-            <span style="font-size: 16px; font-weight: 700; color: #D4AF37;">/</span>
+            <span style="font-size: 16px; font-weight: 700; color: var(--gold-primary);">/</span>
             <input type="text" id="cmd-name-input" class="form-input" placeholder="masalan: manzil, aksiyalar, aloqa..." style="flex: 1;">
           </div>
           <span style="font-size: 11px; color: var(--text-muted); display: block; margin-top: 4px;">Faqat lotin harflari va sonlar (masalan: <code>/manzil</code> yoki <code>/aloqa</code>).</span>
@@ -1175,8 +1175,8 @@
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
             <label class="form-label" style="font-weight: 700; margin: 0;">Javob Xabari Matni</label>
             <div style="display: flex; gap: 6px;">
-              <button type="button" class="badge" onclick="insertCommandTag('{ism}')" style="cursor: pointer; background: rgba(212,175,55,0.15); border: 1px solid rgba(212,175,55,0.3); color: #D4AF37; font-size: 11px; border-radius: 4px; padding: 2px 6px;">+ {ism}</button>
-              <button type="button" class="badge" onclick="insertCommandTag('{oshxona}')" style="cursor: pointer; background: rgba(212,175,55,0.15); border: 1px solid rgba(212,175,55,0.3); color: #D4AF37; font-size: 11px; border-radius: 4px; padding: 2px 6px;">+ {oshxona}</button>
+              <button type="button" class="badge" onclick="insertCommandTag('{ism}')" style="cursor: pointer; background: rgba(6,107,50,0.12); border: 1px solid rgba(6,107,50,0.3); color: var(--gold-primary); font-size: 11px; border-radius: 6px; padding: 3px 8px; font-weight: 700;">+ {ism}</button>
+              <button type="button" class="badge" onclick="insertCommandTag('{oshxona}')" style="cursor: pointer; background: rgba(6,107,50,0.12); border: 1px solid rgba(6,107,50,0.3); color: var(--gold-primary); font-size: 11px; border-radius: 6px; padding: 3px 8px; font-weight: 700;">+ {oshxona}</button>
             </div>
           </div>
           <textarea id="cmd-reply-text" class="form-input" rows="5" placeholder="Masalan: {oshxona} manzili: Toshkent sh., Chilonzor 9-mavze...&#10;📞 Tel: +998 90 123 45 67" style="font-family: inherit; resize: vertical; line-height: 1.5;"></textarea>
@@ -1304,7 +1304,7 @@
         <button class="btn-close-modal" onclick="closePrintReceiptModal()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
       </div>
 
-      <div style="padding: 12px 18px; background: rgba(212, 175, 55, 0.08); display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid var(--border-subtle);">
+      <div style="padding: 12px 18px; background: rgba(6, 107, 50, 0.08); display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid var(--border-subtle);">
         <button class="btn-primary" style="width: 100%; justify-content: center; font-size: 13.5px; padding: 11px 16px; border-radius: 10px; white-space: normal; text-align: center;" onclick="printThermalReceipt('both')">
           🖨️ Ikkala chekni chiqarish (Oshxona + Mijoz)
         </button>
@@ -1342,6 +1342,6 @@
   <!-- Toast Container -->
   <div class="toast-container" id="toast-container"></div>
 
-  <script src="/static/bitepoint_admin.js?v=20261205c"></script>
+  <script src="/static/bitepoint_admin.js?v=20261205d"></script>
 </body>
 </html>

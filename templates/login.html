@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>PIN Kirish | City Milliy Taomlar</title>
-  <link rel="icon" href="/static/cafe_logo.png" type="image/png">
+  <link rel="icon" href="/static/cafe_logo.png?v=20261205d" type="image/png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
@@ -13,21 +13,22 @@
     rel="stylesheet">
   <style>
     :root {
-      --gold-primary: #D4AF37;
-      --gold-light: #F3E5AB;
-      --gold-dark: #997A15;
-      --gold-glow: rgba(212, 175, 55, 0.35);
-      --bg-main: #09090B;
-      --bg-card: #131317;
-      --bg-key: rgba(255, 255, 255, 0.055);
-      --bg-key-hover: rgba(212, 175, 55, 0.14);
-      --bg-key-active: rgba(212, 175, 55, 0.32);
-      --border-gold: rgba(212, 175, 55, 0.28);
-      --border-subtle: rgba(255, 255, 255, 0.09);
-      --text-main: #F8FAFC;
-      --text-muted: #9CA3AF;
-      --danger: #EF4444;
-      --success: #10B981;
+      --brand-green: #066B32;
+      --brand-green-hover: #0A8A42;
+      --brand-green-dark: #044E24;
+      --brand-green-soft: #E8F5EE;
+      --brand-green-glow: rgba(6, 107, 50, 0.24);
+      --bg-main: #F3F8F5;
+      --bg-card: #FFFFFF;
+      --bg-key: #F6FAF7;
+      --bg-key-hover: #E8F5EE;
+      --bg-key-active: #066B32;
+      --border-green: #CBE3D5;
+      --border-subtle: #DFECE4;
+      --text-main: #0F2318;
+      --text-muted: #5A7164;
+      --danger: #DC2626;
+      --success: #066B32;
     }
 
     * {
@@ -50,21 +51,20 @@
       user-select: none;
       -webkit-user-select: none;
       background-image:
-        radial-gradient(circle at 20% 15%, rgba(212, 175, 55, 0.12) 0%, transparent 42%),
-        radial-gradient(circle at 80% 85%, rgba(212, 175, 55, 0.08) 0%, transparent 45%);
+        radial-gradient(circle at 18% 12%, rgba(6, 107, 50, 0.10) 0%, transparent 44%),
+        radial-gradient(circle at 82% 88%, rgba(10, 138, 66, 0.09) 0%, transparent 46%);
     }
 
     .pin-shell {
       width: 100%;
-      max-width: 370px;
-      background: linear-gradient(180deg, rgba(24, 24, 29, 0.96) 0%, rgba(15, 15, 19, 0.98) 100%);
-      border: 1px solid var(--border-gold);
+      max-width: 376px;
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-green);
       border-radius: 30px;
-      padding: 30px 26px 26px;
-      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.85), 0 0 40px rgba(212, 175, 55, 0.08);
+      padding: 32px 26px 26px;
+      box-shadow: 0 24px 60px rgba(6, 107, 50, 0.12), 0 6px 20px rgba(15, 35, 24, 0.05);
       position: relative;
       overflow: hidden;
-      backdrop-filter: blur(20px);
     }
 
     .pin-shell::before {
@@ -73,8 +73,8 @@
       top: 0;
       left: 0;
       right: 0;
-      height: 2.5px;
-      background: linear-gradient(90deg, transparent, var(--gold-primary), transparent);
+      height: 4px;
+      background: linear-gradient(90deg, var(--brand-green-dark), var(--brand-green), var(--brand-green-hover));
     }
 
     /* Brand Header */
@@ -84,13 +84,13 @@
     }
 
     .pin-logo-ring {
-      width: 66px;
-      height: 66px;
-      margin: 0 auto 12px;
+      width: 78px;
+      height: 78px;
+      margin: 0 auto 14px;
       border-radius: 50%;
       padding: 3px;
-      background: linear-gradient(135deg, var(--gold-light), var(--gold-primary), var(--gold-dark));
-      box-shadow: 0 6px 22px rgba(212, 175, 55, 0.28);
+      background: linear-gradient(135deg, var(--brand-green-hover), var(--brand-green), var(--brand-green-dark));
+      box-shadow: 0 8px 24px rgba(6, 107, 50, 0.22);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -100,35 +100,35 @@
       width: 100%;
       height: 100%;
       border-radius: 50%;
-      object-fit: cover;
-      background: #0D0D10;
+      object-fit: contain;
+      background: #FFFFFF;
+      padding: 3px;
     }
 
     .pin-brand-title {
-      font-family: 'Playfair Display', serif;
-      font-size: 22px;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 21px;
       font-weight: 800;
-      background: linear-gradient(90deg, #FFFFFF, var(--gold-light));
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
+      color: var(--brand-green);
+      letter-spacing: -0.3px;
       margin-bottom: 4px;
     }
 
     .pin-subtitle {
       font-size: 13px;
       color: var(--text-muted);
-      font-weight: 500;
+      font-weight: 600;
       min-height: 20px;
       transition: color 0.2s ease;
     }
 
     .pin-subtitle.error {
-      color: #F87171;
+      color: var(--danger);
       font-weight: 700;
     }
 
     .pin-subtitle.success {
-      color: var(--success);
+      color: var(--brand-green);
       font-weight: 700;
     }
 
@@ -146,29 +146,29 @@
       width: 16px;
       height: 16px;
       border-radius: 50%;
-      border: 2px solid rgba(212, 175, 55, 0.48);
-      background: transparent;
+      border: 2px solid #9ECAB0;
+      background: #FFFFFF;
       transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
     }
 
     .pin-dot.filled {
-      background: var(--gold-primary);
-      border-color: var(--gold-light);
+      background: var(--brand-green);
+      border-color: var(--brand-green);
       transform: scale(1.18);
-      box-shadow: 0 0 14px rgba(212, 175, 55, 0.65);
+      box-shadow: 0 0 12px rgba(6, 107, 50, 0.42);
     }
 
     .pin-dot.error {
       background: var(--danger);
-      border-color: #FCA5A5;
-      box-shadow: 0 0 14px rgba(239, 68, 68, 0.65);
+      border-color: var(--danger);
+      box-shadow: 0 0 12px rgba(220, 38, 38, 0.4);
     }
 
     .pin-dot.success {
-      background: var(--success);
-      border-color: #6EE7B7;
+      background: var(--brand-green-hover);
+      border-color: var(--brand-green-hover);
       transform: scale(1.22);
-      box-shadow: 0 0 16px rgba(16, 185, 129, 0.7);
+      box-shadow: 0 0 14px rgba(10, 138, 66, 0.5);
     }
 
     .pin-dots-wrap.shake {
@@ -205,7 +205,7 @@
       width: 72px;
       height: 72px;
       border-radius: 50%;
-      border: 1px solid var(--border-subtle);
+      border: 1.5px solid var(--border-subtle);
       background: var(--bg-key);
       color: var(--text-main);
       font-family: inherit;
@@ -216,25 +216,32 @@
       justify-content: center;
       gap: 1px;
       touch-action: manipulation;
-      transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
     }
 
     .key-btn:hover {
       background: var(--bg-key-hover);
-      border-color: var(--border-gold);
+      border-color: var(--brand-green);
+      color: var(--brand-green);
     }
 
     .key-btn:active,
     .key-btn.pressed {
       transform: scale(0.91);
       background: var(--bg-key-active);
-      border-color: var(--gold-primary);
-      box-shadow: 0 0 18px rgba(212, 175, 55, 0.3);
+      border-color: var(--brand-green);
+      color: #FFFFFF;
+      box-shadow: 0 4px 16px rgba(6, 107, 50, 0.35);
+    }
+
+    .key-btn:active .key-letters,
+    .key-btn.pressed .key-letters {
+      color: rgba(255, 255, 255, 0.85);
     }
 
     .key-num {
       font-size: 27px;
-      font-weight: 600;
+      font-weight: 700;
       line-height: 1.05;
       letter-spacing: -0.5px;
     }
@@ -255,19 +262,20 @@
     }
 
     .key-btn.key-action:hover {
-      background: rgba(255, 255, 255, 0.06);
-      color: var(--text-main);
-      border-color: var(--border-subtle);
+      background: var(--brand-green-soft);
+      color: var(--brand-green);
+      border-color: var(--border-green);
     }
 
     .key-btn.key-action:active,
     .key-btn.key-action.pressed {
-      background: rgba(212, 175, 55, 0.18);
-      color: var(--gold-light);
+      background: var(--brand-green);
+      color: #FFFFFF;
+      border-color: var(--brand-green);
     }
 
     .key-btn.key-action.disabled {
-      opacity: 0.3;
+      opacity: 0.35;
       pointer-events: none;
     }
 
@@ -282,7 +290,7 @@
       text-align: center;
       font-size: 11.5px;
       color: var(--text-muted);
-      opacity: 0.72;
+      opacity: 0.85;
     }
 
     @media (max-width: 390px) {
@@ -313,7 +321,7 @@
   <div class="pin-shell">
     <div class="pin-header">
       <div class="pin-logo-ring">
-        <img src="/static/cafe_logo.png" alt="City Milliy Taomlar" class="pin-logo-img" onerror="this.style.display='none'">
+        <img src="/static/cafe_logo.png?v=20261205d" alt="City Milliy Taomlar" class="pin-logo-img" onerror="this.style.display='none'">
       </div>
       <h1 class="pin-brand-title">City Milliy Taomlar</h1>
       <p class="pin-subtitle" id="pin-status">4 xonali PIN-kodni kiriting</p>

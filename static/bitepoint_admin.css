@@ -5,24 +5,24 @@
 @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
 :root {
-  /* Luxury Gold & Dark Palette from Mini App (webapp.html) */
-  --gold-primary: #D4AF37;
-  --gold-light: #F3E5AB;
-  --gold-dark: #997A15;
-  --gold-glow: rgba(212, 175, 55, 0.35);
-  --gold-glow-soft: rgba(212, 175, 55, 0.12);
+  /* City Milliy Taomlar — Logo Green & Deep Forest Dark Theme */
+  --gold-primary: #16A34A;
+  --gold-light: #86EFAC;
+  --gold-dark: #066B32;
+  --gold-glow: rgba(22, 163, 74, 0.32);
+  --gold-glow-soft: rgba(22, 163, 74, 0.14);
 
-  --bg-main: #0A0A0B;
-  --bg-sidebar: #121214;
-  --bg-card: #18181B;
-  --bg-card-alt: #202024;
-  --bg-input: #1C1B1E;
+  --bg-main: #09100C;
+  --bg-sidebar: #0F1914;
+  --bg-card: #14211A;
+  --bg-card-alt: #1A2B22;
+  --bg-input: #132019;
 
-  --text-main: #F5F5F7;
-  --text-muted: #A39988;
-  --text-light: #78716C;
+  --text-main: #F2FAF5;
+  --text-muted: #93ADA0;
+  --text-light: #6B8578;
 
-  --border-gold: rgba(212, 175, 55, 0.25);
+  --border-gold: rgba(22, 163, 74, 0.28);
   --border-subtle: rgba(255, 255, 255, 0.08);
 
   /* Status Colors */
@@ -30,9 +30,9 @@
   --status-ready-text: #34D399;
   --status-ready-dot: #10B981;
 
-  --status-process-bg: rgba(212, 175, 55, 0.18);
-  --status-process-text: #FBBF24;
-  --status-process-dot: #F59E0B;
+  --status-process-bg: rgba(22, 163, 74, 0.18);
+  --status-process-text: #4ADE80;
+  --status-process-dot: #16A34A;
 
   --status-completed-bg: rgba(59, 130, 246, 0.15);
   --status-completed-text: #60A5FA;
@@ -45,7 +45,7 @@
   /* Shadows */
   --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.5);
   --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.6);
-  --shadow-gold: 0 4px 20px rgba(212, 175, 55, 0.25);
+  --shadow-gold: 0 4px 20px rgba(6, 107, 50, 0.35);
   --shadow-modal: 0 20px 60px rgba(0, 0, 0, 0.85);
 
   --radius-sm: 8px;
@@ -57,152 +57,159 @@
 }
 
 /* ==========================================================================
-   BITEPOINT LIGHT THEME STYLING (MATCHING SCREENSHOT 1)
+   CITY MILLIY TAOMLAR — CRISP WHITE & LOGO GREEN LIGHT THEME (#066B32)
    ========================================================================== */
 body.light-theme {
-  --bg-main: #F8F9FA;
+  --bg-main: #F4F9F6;
   --bg-sidebar: #FFFFFF;
   --bg-card: #FFFFFF;
-  --bg-card-alt: #F1F5F9;
-  --bg-input: #FFFFFF;
+  --bg-card-alt: #EDF6F0;
+  --bg-input: #F8FBF9;
 
-  --text-main: #1E293B;
-  --text-muted: #64748B;
-  --text-light: #94A3B8;
+  --text-main: #0F2318;
+  --text-muted: #52685B;
+  --text-light: #7D9486;
 
-  --border-gold: #E2E8F0;
-  --border-subtle: #E2E8F0;
+  --border-gold: #CBE3D5;
+  --border-subtle: #E2ECE6;
 
-  --gold-primary: #FFC043;
-  --gold-light: #FFE59E;
-  --gold-dark: #E0A225;
-  --gold-glow: rgba(255, 192, 67, 0.35);
+  --gold-primary: #066B32;
+  --gold-light: #0A8A42;
+  --gold-dark: #044E24;
+  --gold-glow: rgba(6, 107, 50, 0.25);
 
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.05);
-  --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.04);
-  --shadow-gold: 0 4px 14px rgba(255, 192, 67, 0.35);
-  --shadow-modal: 0 20px 50px rgba(0, 0, 0, 0.12);
+  --shadow-sm: 0 1px 3px rgba(6, 107, 50, 0.06);
+  --shadow-card: 0 4px 16px rgba(6, 107, 50, 0.06);
+  --shadow-gold: 0 4px 14px rgba(6, 107, 50, 0.28);
+  --shadow-modal: 0 20px 50px rgba(6, 40, 20, 0.14);
 
-  background-color: #F8F9FA;
-  color: #1E293B;
+  background-color: #F4F9F6;
+  color: #0F2318;
 }
 
 body.light-theme .sidebar {
   background-color: #FFFFFF;
-  border-right: 1px solid #E2E8F0;
+  border-right: 1px solid #DFECE4;
 }
 
 body.light-theme .brand-logo {
-  border-bottom: 1px solid #E2E8F0;
+  border-bottom: 1px solid #E2ECE6;
 }
 
 body.light-theme .brand-name {
-  color: #1E293B !important;
-  -webkit-text-fill-color: #1E293B !important;
+  color: #066B32 !important;
+  -webkit-text-fill-color: #066B32 !important;
   font-family: 'Plus Jakarta Sans', sans-serif;
   font-weight: 800;
-  letter-spacing: -0.5px;
+  letter-spacing: -0.4px;
 }
 
 body.light-theme .brand-sub {
-  color: #94A3B8;
-  -webkit-text-fill-color: #94A3B8;
+  color: #6B8578;
+  -webkit-text-fill-color: #6B8578;
 }
 
 body.light-theme .nav-item a {
-  color: #64748B;
+  color: #4D6658;
   border-radius: 12px;
 }
 
 body.light-theme .nav-item a:hover {
-  background: #F1F5F9;
-  color: #1E293B;
+  background: #E8F5EE;
+  color: #066B32;
+  border-color: transparent;
 }
 
 body.light-theme .nav-item.active a {
-  background: #FFC043 !important;
-  color: #1E293B !important;
+  background: linear-gradient(135deg, #0A8A42, #066B32) !important;
+  color: #FFFFFF !important;
   font-weight: 700;
   border-radius: 12px;
-  box-shadow: none;
+  box-shadow: 0 4px 14px rgba(6, 107, 50, 0.28);
 }
 
 body.light-theme .top-header {
   background: #FFFFFF;
-  border-bottom: 1px solid #E2E8F0;
+  border-bottom: 1px solid #DFECE4;
 }
 
 body.light-theme .page-title {
   background: none !important;
   -webkit-background-clip: initial !important;
-  -webkit-text-fill-color: #0F172A !important;
-  color: #0F172A !important;
+  -webkit-text-fill-color: #0F2318 !important;
+  color: #0F2318 !important;
   font-family: 'Plus Jakarta Sans', sans-serif;
   font-weight: 800 !important;
 }
 
 body.light-theme .tab-btn {
   background: #FFFFFF;
-  border: 1px solid #E2E8F0;
-  border-radius: 8px;
-  color: #64748B;
+  border: 1px solid #D7E7DE;
+  border-radius: 10px;
+  color: #4D6658;
   font-weight: 600;
 }
 
+body.light-theme .tab-btn:hover {
+  background: #E8F5EE;
+  color: #066B32;
+  border-color: #B7DEC8;
+}
+
 body.light-theme .tab-btn.active {
-  background: #1E4D40 !important;
+  background: #066B32 !important;
   color: #FFFFFF !important;
-  border-color: #1E4D40 !important;
+  border-color: #066B32 !important;
   font-weight: 700;
 }
 
 body.light-theme .tab-count {
-  background: #F1F5F9;
-  color: #64748B;
+  background: #EDF6F0;
+  color: #4D6658;
 }
 
 body.light-theme .tab-btn.active .tab-count {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.22);
   color: #FFFFFF;
 }
 
 body.light-theme .lang-selector {
-  background: #F1F5F9;
-  border: 1px solid #E2E8F0;
+  background: #EDF6F0;
+  border: 1px solid #D7E7DE;
 }
 
 body.light-theme .lang-btn {
-  color: #64748B;
+  color: #4D6658;
 }
 
 body.light-theme .lang-btn.active {
-  background: #FFC043;
-  color: #1E293B;
+  background: #066B32;
+  color: #FFFFFF !important;
   font-weight: 700;
 }
 
 body.light-theme .theme-toggle-btn {
   background: #FFFFFF !important;
-  color: #D97706 !important;
-  border: 1px solid #E2E8F0 !important;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+  color: #066B32 !important;
+  border: 1px solid #D7E7DE !important;
+  box-shadow: 0 1px 4px rgba(6, 107, 50, 0.08);
 }
 
 body.light-theme .current-date {
   background: #FFFFFF;
-  border: 1px solid #E2E8F0;
-  color: #64748B;
+  border: 1px solid #D7E7DE;
+  color: #4D6658;
 }
 
 body.light-theme .search-box input {
   background: #FFFFFF;
-  border: 1px solid #E2E8F0;
+  border: 1px solid #D7E7DE;
   border-radius: 20px;
-  color: #1E293B;
+  color: #0F2318;
 }
 
 body.light-theme .search-box svg {
-  stroke: #94A3B8;
+  stroke: #066B32;
 }
 
 body.light-theme .order-card,
@@ -211,40 +218,40 @@ body.light-theme .menu-card,
 body.light-theme .chart-card,
 body.light-theme .settings-box {
   background: #FFFFFF;
-  border: 1px solid #E2E8F0;
+  border: 1px solid #DFECE4;
   border-radius: 16px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
+  box-shadow: 0 2px 10px rgba(6, 107, 50, 0.04);
 }
 
 body.light-theme .stat-title {
-  color: #64748B !important;
+  color: #52685B !important;
 }
 
 body.light-theme .stat-val {
-  color: #0F172A !important;
+  color: #0F2318 !important;
   font-weight: 800;
 }
 
 body.light-theme .payment-split-row.cash-row {
   background: #ECFDF5 !important;
-  color: #047857 !important;
-  border: 1px solid #A7F3D0 !important;
+  color: #066B32 !important;
+  border: 1px solid #B7DEC8 !important;
 }
 
 body.light-theme .payment-split-row.card-row {
-  background: #FFFBEB !important;
-  color: #B45309 !important;
-  border: 1px solid #FDE68A !important;
+  background: #F0F9F4 !important;
+  color: #044E24 !important;
+  border: 1px solid #CBE3D5 !important;
 }
 
 body.light-theme .stat-icon-mini.gold {
-  background: #FEF3C7 !important;
-  color: #D97706 !important;
+  background: #E8F5EE !important;
+  color: #066B32 !important;
 }
 
 body.light-theme .stat-icon-mini.amber {
-  background: #FEF3C7 !important;
-  color: #D97706 !important;
+  background: #E8F5EE !important;
+  color: #0A8A42 !important;
 }
 
 body.light-theme .price-current {
@@ -325,28 +332,28 @@ body.light-theme .btn-card-secondary:hover {
 }
 
 body.light-theme .btn-card-primary {
-  background: #FFC043 !important;
-  color: #1E293B !important;
+  background: linear-gradient(135deg, #0A8A42, #066B32) !important;
+  color: #FFFFFF !important;
   font-weight: 700;
-  border-radius: 8px;
+  border-radius: 10px;
 }
 
 body.light-theme .btn-card-primary:hover {
-  background: #FBBF24 !important;
+  background: linear-gradient(135deg, #0E9F4D, #077A3A) !important;
 }
 
 body.light-theme .table-badge.teal {
-  background: #0D7A68 !important;
+  background: #066B32 !important;
   color: #FFFFFF !important;
 }
 
 body.light-theme .table-badge.amber {
-  background: #D97706 !important;
+  background: #0A8A42 !important;
   color: #FFFFFF !important;
 }
 
 body.light-theme .table-badge.blue {
-  background: #1E4D40 !important;
+  background: #044E24 !important;
   color: #FFFFFF !important;
 }
 
@@ -361,21 +368,21 @@ body.light-theme .table-badge.purple {
 }
 
 body.light-theme .status-pill.ready {
-  background: #E6F7F0 !important;
-  color: #0D7A68 !important;
+  background: #E8F5EE !important;
+  color: #066B32 !important;
 }
 
 body.light-theme .status-pill.ready .dot {
-  background: #0D7A68 !important;
+  background: #066B32 !important;
 }
 
 body.light-theme .status-pill.in-progress {
-  background: #FFF7E6 !important;
-  color: #D97706 !important;
+  background: #EBF7F0 !important;
+  color: #0A8A42 !important;
 }
 
 body.light-theme .status-pill.in-progress .dot {
-  background: #D97706 !important;
+  background: #0A8A42 !important;
 }
 
 body.light-theme .status-pill.completed {
@@ -423,18 +430,18 @@ body.light-theme .btn-close-modal {
 body.light-theme .form-input,
 body.light-theme .form-select,
 body.light-theme .form-textarea {
-  background: #F8FAFC;
-  border: 1px solid #CBD5E1;
-  color: #0F172A;
+  background: #F8FBF9;
+  border: 1.5px solid #D3E4DA;
+  color: #0F2318;
   border-radius: 10px;
 }
 
 body.light-theme .form-input:focus,
 body.light-theme .form-select:focus,
 body.light-theme .form-textarea:focus {
-  border-color: #FFC043;
+  border-color: #066B32;
   background: #FFFFFF;
-  box-shadow: 0 0 0 3px rgba(255, 192, 67, 0.2);
+  box-shadow: 0 0 0 3px rgba(6, 107, 50, 0.16);
 }
 
 body.light-theme .receipt-items-table th {
@@ -466,10 +473,37 @@ body.light-theme .calc-total-line.grand-total span {
 }
 
 body.light-theme .btn-pay-now {
-  background: #FFC043 !important;
-  color: #1E293B !important;
+  background: linear-gradient(135deg, #0A8A42, #066B32) !important;
+  color: #FFFFFF !important;
   font-weight: 800;
   border-radius: 12px;
+}
+
+body.light-theme .btn-pay-now:hover {
+  background: linear-gradient(135deg, #0E9F4D, #077A3A) !important;
+}
+
+body.light-theme .btn-sidebar-action {
+  background: #E8F5EE;
+  color: #066B32;
+  border-color: #CBE3D5;
+}
+
+body.light-theme .btn-sidebar-action:hover {
+  background: #066B32;
+  color: #FFFFFF;
+  border-color: #066B32;
+}
+
+body.light-theme .icon-btn {
+  background: #FFFFFF;
+  border-color: #D7E7DE;
+  color: #066B32;
+}
+
+body.light-theme .icon-btn.active {
+  background: #E8F5EE;
+  border-color: #066B32;
 }
 
 body.light-theme .btn-modal-action.danger {
@@ -539,12 +573,14 @@ body {
 }
 
 .brand-logo-img {
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
-  object-fit: cover;
+  object-fit: contain;
+  background: #FFFFFF;
+  padding: 2px;
   border: 2px solid var(--gold-primary);
-  box-shadow: 0 0 14px var(--gold-glow);
+  box-shadow: 0 2px 12px var(--gold-glow);
 }
 
 .brand-name {
@@ -594,12 +630,12 @@ body {
 .nav-item a:hover {
   background-color: var(--bg-card);
   color: var(--gold-light);
-  border-color: rgba(212, 175, 55, 0.15);
+  border-color: rgba(22, 163, 74, 0.22);
 }
 
 .nav-item.active a {
-  background: linear-gradient(135deg, var(--gold-primary), var(--gold-dark));
-  color: #0A0A0B;
+  background: linear-gradient(135deg, #0A8A42, #066B32);
+  color: #FFFFFF;
   font-weight: 700;
   box-shadow: var(--shadow-gold);
   border-color: transparent;
@@ -658,13 +694,13 @@ body {
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--gold-primary), var(--gold-dark));
+  background: linear-gradient(135deg, #0A8A42, #066B32);
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: 800;
   font-size: 14px;
-  color: #0A0A0B;
+  color: #FFFFFF;
   flex-shrink: 0;
   box-shadow: 0 0 10px var(--gold-glow);
 }
@@ -698,7 +734,7 @@ body {
   padding: 10px 14px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-gold);
-  background: rgba(212, 175, 55, 0.08);
+  background: rgba(22, 163, 74, 0.1);
   color: var(--gold-light);
   font-size: 13px;
   font-weight: 600;
@@ -708,7 +744,7 @@ body {
 }
 
 .btn-sidebar-action:hover {
-  background-color: rgba(212, 175, 55, 0.2);
+  background-color: rgba(22, 163, 74, 0.22);
   border-color: var(--gold-primary);
   box-shadow: 0 0 12px var(--gold-glow);
 }
@@ -732,7 +768,7 @@ body {
   justify-content: space-between;
   padding: 18px 32px;
   background-color: var(--bg-main);
-  border-bottom: 1px solid rgba(212, 175, 55, 0.15);
+  border-bottom: 1px solid rgba(22, 163, 74, 0.2);
   gap: 16px;
 }
 
@@ -791,9 +827,9 @@ body.light-theme .filter-tabs.category-pills-wrap .tab-btn {
 }
 
 body.light-theme .filter-tabs.category-pills-wrap .tab-btn.active {
-  background: #14532D;
-  border-color: #14532D;
-  color: #FFFFFF;
+  background: #066B32 !important;
+  border-color: #066B32 !important;
+  color: #FFFFFF !important;
 }
 
 .tab-btn {
@@ -816,8 +852,8 @@ body.light-theme .filter-tabs.category-pills-wrap .tab-btn.active {
 }
 
 .tab-btn.active {
-  background: linear-gradient(135deg, var(--gold-primary), var(--gold-dark));
-  color: #0A0A0B;
+  background: linear-gradient(135deg, #0A8A42, #066B32);
+  color: #FFFFFF;
   font-weight: 700;
   box-shadow: 0 2px 10px var(--gold-glow);
 }
@@ -873,8 +909,8 @@ body.light-theme .filter-tabs.category-pills-wrap .tab-btn.active {
 }
 
 .lang-btn.active {
-  background: linear-gradient(135deg, var(--gold-primary), var(--gold-dark));
-  color: #0A0A0B;
+  background: linear-gradient(135deg, #0A8A42, #066B32);
+  color: #FFFFFF;
   box-shadow: 0 2px 8px var(--gold-glow);
 }
 
@@ -978,7 +1014,7 @@ body.light-theme .filter-tabs.category-pills-wrap .tab-btn.active {
 }
 
 .icon-btn.active {
-  background-color: rgba(212, 175, 55, 0.15);
+  background-color: rgba(22, 163, 74, 0.16);
   border-color: var(--gold-primary);
 }
 
@@ -990,7 +1026,7 @@ body.light-theme .filter-tabs.category-pills-wrap .tab-btn.active {
   height: 8px;
   background-color: #10B981;
   border-radius: 50%;
-  border: 2px solid #18181B;
+  border: 2px solid #FFFFFF;
 }
 
 /* Primary Action Button */
@@ -998,8 +1034,8 @@ body.light-theme .filter-tabs.category-pills-wrap .tab-btn.active {
   display: flex;
   align-items: center;
   gap: 8px;
-  background: linear-gradient(135deg, var(--gold-primary), var(--gold-dark));
-  color: #0A0A0B;
+  background: linear-gradient(135deg, #0A8A42, #066B32);
+  color: #FFFFFF;
   font-weight: 700;
   font-size: 13px;
   padding: 9px 18px;
@@ -1013,9 +1049,10 @@ body.light-theme .filter-tabs.category-pills-wrap .tab-btn.active {
 }
 
 .btn-primary:hover {
-  background: linear-gradient(135deg, var(--gold-light), var(--gold-primary));
+  background: linear-gradient(135deg, #0E9F4D, #077A3A);
+  color: #FFFFFF;
   transform: translateY(-1px);
-  box-shadow: 0 6px 22px rgba(212, 175, 55, 0.45);
+  box-shadow: 0 6px 20px rgba(6, 107, 50, 0.36);
 }
 
 /* ==========================================================================
@@ -1099,9 +1136,9 @@ body.light-theme .filter-tabs.category-pills-wrap .tab-btn.active {
   justify-content: center;
   font-weight: 800;
   font-size: 15px;
-  color: #0A0A0B;
+  color: #FFFFFF;
   flex-shrink: 0;
-  background: linear-gradient(135deg, var(--gold-primary), var(--gold-dark));
+  background: linear-gradient(135deg, #0A8A42, #066B32);
   box-shadow: 0 2px 10px var(--gold-glow);
 }
 
@@ -1116,8 +1153,8 @@ body.light-theme .filter-tabs.category-pills-wrap .tab-btn.active {
 }
 
 .table-badge.amber {
-  background: linear-gradient(135deg, var(--gold-primary), var(--gold-dark));
-  color: #0A0A0B;
+  background: linear-gradient(135deg, #0A8A42, #066B32);
+  color: #FFFFFF;
 }
 
 .table-badge.dark {
@@ -1181,12 +1218,12 @@ body.light-theme .filter-tabs.category-pills-wrap .tab-btn.active {
 .status-pill.in-progress {
   background-color: var(--status-process-bg);
   color: var(--status-process-text);
-  border: 1px solid rgba(245, 158, 11, 0.3);
+  border: 1px solid rgba(22, 163, 74, 0.35);
 }
 
 .status-pill.in-progress .dot {
   background-color: var(--status-process-dot);
-  box-shadow: 0 0 6px #F59E0B;
+  box-shadow: 0 0 6px #16A34A;
 }
 
 .status-pill.completed {
@@ -1303,8 +1340,8 @@ body.light-theme .filter-tabs.category-pills-wrap .tab-btn.active {
 }
 
 .card-info-tag.receipt-attached {
-  background-color: rgba(212, 175, 55, 0.15);
-  color: var(--gold-light);
+  background-color: rgba(6, 107, 50, 0.14);
+  color: var(--gold-primary);
   border-color: var(--gold-primary);
   font-weight: 700;
   cursor: pointer;
@@ -1400,17 +1437,17 @@ body.light-theme .filter-tabs.category-pills-wrap .tab-btn.active {
 }
 
 .btn-card-secondary:hover {
-  background-color: rgba(212, 175, 55, 0.12);
-  color: var(--gold-light);
+  background-color: rgba(6, 107, 50, 0.12);
+  color: var(--gold-primary);
   border-color: var(--gold-primary);
 }
 
 .btn-card-primary {
   padding: 9px 12px;
-  background: linear-gradient(135deg, var(--gold-primary), var(--gold-dark));
+  background: linear-gradient(135deg, #0A8A42, #066B32);
   border: none;
   border-radius: 10px;
-  color: #0A0A0B;
+  color: #FFFFFF;
   font-size: 12.5px;
   font-weight: 800;
   cursor: pointer;
@@ -1420,9 +1457,10 @@ body.light-theme .filter-tabs.category-pills-wrap .tab-btn.active {
 }
 
 .btn-card-primary:hover {
-  background: linear-gradient(135deg, var(--gold-light), var(--gold-primary));
+  background: linear-gradient(135deg, #0E9F4D, #077A3A);
+  color: #FFFFFF;
   transform: translateY(-1px);
-  box-shadow: 0 4px 15px rgba(212, 175, 55, 0.4);
+  box-shadow: 0 4px 15px rgba(6, 107, 50, 0.36);
 }
 
 /* ==========================================================================
@@ -1581,10 +1619,10 @@ body.light-theme .filter-tabs.category-pills-wrap .tab-btn.active {
 .btn-pay-now {
   width: 100%;
   height: 46px;
-  background: linear-gradient(135deg, var(--gold-primary), var(--gold-dark));
+  background: linear-gradient(135deg, #0A8A42, #066B32);
   border: none;
   border-radius: 12px;
-  color: #0A0A0B;
+  color: #FFFFFF;
   font-size: 14.5px;
   font-weight: 800;
   cursor: pointer;
@@ -1593,9 +1631,10 @@ body.light-theme .filter-tabs.category-pills-wrap .tab-btn.active {
 }
 
 .btn-pay-now:hover {
-  background: linear-gradient(135deg, var(--gold-light), var(--gold-primary));
+  background: linear-gradient(135deg, #0E9F4D, #077A3A);
+  color: #FFFFFF;
   transform: translateY(-1px);
-  box-shadow: 0 6px 20px rgba(212, 175, 55, 0.45);
+  box-shadow: 0 6px 20px rgba(6, 107, 50, 0.38);
 }
 
 .btn-modal-action {
@@ -1684,7 +1723,7 @@ body.light-theme .filter-tabs.category-pills-wrap .tab-btn.active {
   position: absolute;
   top: 10px;
   left: 10px;
-  background-color: rgba(10, 10, 11, 0.85);
+  background-color: rgba(9, 16, 12, 0.85);
   backdrop-filter: blur(4px);
   color: var(--gold-light);
   border: 1px solid var(--border-gold);
@@ -1692,6 +1731,13 @@ body.light-theme .filter-tabs.category-pills-wrap .tab-btn.active {
   font-weight: 700;
   padding: 4px 10px;
   border-radius: var(--radius-full);
+}
+
+body.light-theme .menu-category-tag {
+  background-color: rgba(255, 255, 255, 0.94);
+  color: #066B32;
+  border: 1px solid #CBE3D5;
+  box-shadow: 0 2px 6px rgba(6, 107, 50, 0.12);
 }
 
 .menu-body {
@@ -1777,7 +1823,7 @@ body.light-theme .filter-tabs.category-pills-wrap .tab-btn.active {
 }
 
 .stat-icon.yellow {
-  background-color: rgba(212, 175, 55, 0.15);
+  background-color: rgba(6, 107, 50, 0.14);
   color: var(--gold-primary);
 }
 
@@ -1824,13 +1870,13 @@ body.light-theme .filter-tabs.category-pills-wrap .tab-btn.active {
 }
 
 .stat-icon-mini.gold {
-  background: rgba(212, 175, 55, 0.15);
+  background: rgba(22, 163, 74, 0.16);
   color: var(--gold-primary);
 }
 
 .stat-icon-mini.amber {
-  background: rgba(245, 158, 11, 0.15);
-  color: #F59E0B;
+  background: rgba(6, 107, 50, 0.18);
+  color: #16A34A;
 }
 
 .payment-split-row {
@@ -1851,9 +1897,9 @@ body.light-theme .filter-tabs.category-pills-wrap .tab-btn.active {
 }
 
 .payment-split-row.card-row {
-  background: rgba(212, 175, 55, 0.1);
+  background: rgba(22, 163, 74, 0.12);
   color: var(--gold-light);
-  border-color: rgba(212, 175, 55, 0.25);
+  border-color: rgba(22, 163, 74, 0.28);
 }
 
 /* ==========================================================================
@@ -2061,7 +2107,7 @@ body.light-theme .filter-tabs.category-pills-wrap .tab-btn.active {
 .pos-dish-card:hover:not(.unavailable) {
   border-color: var(--gold-primary);
   transform: translateY(-2px);
-  box-shadow: 0 6px 18px rgba(212, 175, 55, 0.16);
+  box-shadow: 0 6px 18px rgba(6, 107, 50, 0.16);
 }
 
 .pos-dish-card:active:not(.unavailable) {
@@ -2070,17 +2116,17 @@ body.light-theme .filter-tabs.category-pills-wrap .tab-btn.active {
 
 .pos-dish-card.in-cart {
   border-color: var(--gold-primary);
-  box-shadow: 0 0 0 1px var(--gold-primary), 0 6px 18px rgba(212, 175, 55, 0.2);
+  box-shadow: 0 0 0 1px var(--gold-primary), 0 6px 18px rgba(6, 107, 50, 0.22);
 }
 
 body.light-theme .pos-dish-card {
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+  box-shadow: 0 2px 8px rgba(6, 107, 50, 0.05);
 }
 
 body.light-theme .pos-dish-card.in-cart {
-  background: #FFFDF5;
-  border-color: var(--gold-dark);
-  box-shadow: 0 0 0 1.5px var(--gold-primary), 0 6px 16px rgba(255, 192, 67, 0.22);
+  background: #F4FBF7;
+  border-color: #066B32;
+  box-shadow: 0 0 0 1.5px #066B32, 0 6px 16px rgba(6, 107, 50, 0.18);
 }
 
 .pos-dish-card.unavailable {
@@ -2175,12 +2221,12 @@ body.light-theme .pos-dish-qty-bar.empty {
 }
 
 .pos-dish-qty-bar.active {
-  background: var(--gold-primary);
-  border: 1px solid var(--gold-primary);
-  color: #121114;
+  background: #066B32;
+  border: 1px solid #066B32;
+  color: #FFFFFF;
   justify-content: space-between;
   padding: 0 3px;
-  box-shadow: 0 2px 8px rgba(212, 175, 55, 0.28);
+  box-shadow: 0 2px 8px rgba(6, 107, 50, 0.28);
 }
 
 .pos-qty-dec-btn {
@@ -2188,8 +2234,8 @@ body.light-theme .pos-dish-qty-bar.empty {
   height: 24px;
   border: none;
   border-radius: 6px;
-  background: rgba(18, 17, 20, 0.16);
-  color: #121114;
+  background: rgba(255, 255, 255, 0.22);
+  color: #FFFFFF;
   font-size: 15px;
   font-weight: 900;
   line-height: 1;
@@ -2201,7 +2247,7 @@ body.light-theme .pos-dish-qty-bar.empty {
 }
 
 .pos-qty-dec-btn:hover {
-  background: rgba(18, 17, 20, 0.28);
+  background: rgba(255, 255, 255, 0.36);
 }
 
 .pos-qty-count {
@@ -2248,7 +2294,7 @@ body.light-theme .pos-dish-qty-bar.empty {
 }
 
 .pos-stepper-btn:hover {
-  background: rgba(212, 175, 55, 0.2);
+  background: rgba(6, 107, 50, 0.16);
 }
 
 .pos-stepper-val {
@@ -2320,7 +2366,7 @@ body.light-theme .pos-dish-qty-bar.empty {
   flex-direction: column;
   gap: 8px;
   scrollbar-width: thin;
-  scrollbar-color: rgba(212, 175, 55, 0.4) transparent;
+  scrollbar-color: rgba(6, 107, 50, 0.35) transparent;
 }
 
 .pos-cart-items-list::-webkit-scrollbar {
@@ -2332,7 +2378,7 @@ body.light-theme .pos-dish-qty-bar.empty {
 }
 
 .pos-cart-items-list::-webkit-scrollbar-thumb {
-  background: rgba(212, 175, 55, 0.35);
+  background: rgba(6, 107, 50, 0.3);
   border-radius: 4px;
 }
 
@@ -2454,7 +2500,7 @@ body.light-theme .pos-dish-qty-bar.empty {
   overflow-y: auto;
   padding-right: 2px;
   scrollbar-width: thin;
-  scrollbar-color: rgba(212, 175, 55, 0.4) transparent;
+  scrollbar-color: rgba(6, 107, 50, 0.35) transparent;
 }
 
 .pos-price-edit-row {
@@ -2471,12 +2517,12 @@ body.light-theme .pos-dish-qty-bar.empty {
 
 .pos-price-edit-row.edited {
   border-color: var(--gold-primary);
-  background: rgba(212, 175, 55, 0.08);
+  background: rgba(6, 107, 50, 0.1);
 }
 
 body.light-theme .pos-price-edit-row.edited {
-  background: #FFFBEB;
-  border-color: var(--gold-dark);
+  background: #EDF8F2;
+  border-color: #066B32;
 }
 
 .pos-price-edit-info {
@@ -2574,11 +2620,11 @@ body.light-theme .pos-price-edit-qty {
 .pos-price-reset-btn:hover {
   border-color: var(--gold-primary);
   color: var(--gold-primary);
-  background: rgba(212, 175, 55, 0.12);
+  background: rgba(6, 107, 50, 0.12);
 }
 
 body.light-theme #pos-modal-summary-total {
-  color: #D97706 !important;
+  color: #066B32 !important;
 }
 
 /* ==========================================================================
@@ -2624,12 +2670,12 @@ body.light-theme #pos-modal-summary-total {
 
 .pos-mode-btn:hover {
   color: var(--text-main);
-  background: rgba(212, 175, 55, 0.08);
+  background: rgba(6, 107, 50, 0.08);
 }
 
 .pos-mode-btn.active {
-  background: linear-gradient(135deg, var(--gold-primary), var(--gold-dark));
-  color: #121114;
+  background: linear-gradient(135deg, #0A8A42, #066B32);
+  color: #FFFFFF;
   font-weight: 800;
   box-shadow: 0 4px 14px var(--gold-glow);
 }
@@ -2638,13 +2684,13 @@ body.light-theme .pos-mode-switcher,
 body.light-theme .menu-section-switcher,
 body.light-theme .modal-mode-switcher {
   background: #FFFFFF;
-  border-color: #E2E8F0;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+  border-color: #D3E4DA;
+  box-shadow: 0 2px 8px rgba(6, 107, 50, 0.06);
 }
 
 body.light-theme .pos-mode-btn.active {
-  background: linear-gradient(135deg, #FFC043, #F59E0B);
-  color: #1E293B;
+  background: linear-gradient(135deg, #0A8A42, #066B32);
+  color: #FFFFFF;
 }
 
 .pos-mode-icon {
@@ -2686,9 +2732,9 @@ body.light-theme .pos-mode-btn.active {
 }
 
 .pos-preset-chip:hover {
-  background: var(--gold-primary);
-  color: #121114;
-  border-color: var(--gold-primary);
+  background: #066B32;
+  color: #FFFFFF;
+  border-color: #066B32;
 }
 
 .pos-builder-summary-card {
@@ -2703,9 +2749,9 @@ body.light-theme .pos-mode-btn.active {
 }
 
 body.light-theme .pos-builder-summary-card {
-  background: #FFFDF7;
-  border-color: #F59E0B;
-  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.12);
+  background: #F4FBF7;
+  border-color: #066B32;
+  box-shadow: 0 4px 14px rgba(6, 107, 50, 0.12);
 }
 
 .pos-builder-chips {
@@ -2727,7 +2773,7 @@ body.light-theme .pos-builder-summary-card {
   gap: 5px;
   padding: 4px 9px;
   border-radius: 999px;
-  background: rgba(212, 175, 55, 0.16);
+  background: rgba(22, 163, 74, 0.16);
   border: 1px solid var(--border-gold);
   color: var(--text-main);
   font-size: 12px;
@@ -2735,9 +2781,9 @@ body.light-theme .pos-builder-summary-card {
 }
 
 body.light-theme .builder-selected-chip {
-  background: #FEF3C7;
-  border-color: #F59E0B;
-  color: #1E293B;
+  background: #E8F5EE;
+  border-color: #066B32;
+  color: #044E24;
 }
 
 .builder-chip-del {
@@ -2790,7 +2836,7 @@ body.light-theme .builder-selected-chip {
 }
 
 body.light-theme .pos-builder-total-val {
-  color: #D97706;
+  color: #066B32;
 }
 
 /* Editable qty input inside builder card */
@@ -2811,10 +2857,10 @@ body.light-theme .pos-builder-total-val {
 .builder-qty-input {
   width: 38px;
   padding: 2px 3px;
-  border: 1px solid rgba(18, 17, 20, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.45);
   border-radius: 5px;
-  background: rgba(255, 255, 255, 0.72);
-  color: #121114;
+  background: #FFFFFF;
+  color: #044E24;
   font-size: 13px;
   font-weight: 900;
   text-align: center;
@@ -2831,7 +2877,7 @@ body.light-theme .pos-builder-total-val {
 .builder-qty-unit {
   font-size: 11.5px;
   font-weight: 800;
-  color: #121114;
+  color: #FFFFFF;
   white-space: nowrap;
 }
 
@@ -2841,8 +2887,8 @@ body.light-theme .pos-builder-total-val {
   font-weight: 800;
   padding: 1px 6px;
   border-radius: 5px;
-  background: var(--gold-primary);
-  color: #121114;
+  background: #066B32;
+  color: #FFFFFF;
   vertical-align: middle;
 }
 
@@ -2936,17 +2982,225 @@ body.light-theme .pos-builder-total-val {
 }
 
 .receipt-font-btn:hover {
-  background: rgba(212, 175, 55, 0.15);
+  background: rgba(6, 107, 50, 0.14);
   color: var(--gold-primary);
   border-color: var(--gold-primary);
 }
 
 .receipt-font-btn.active {
-  background: var(--gold-primary);
-  color: #121114 !important;
-  border-color: var(--gold-primary);
+  background: #066B32;
+  color: #FFFFFF !important;
+  border-color: #066B32;
   font-weight: 800;
-  box-shadow: 0 2px 8px rgba(212, 175, 55, 0.3);
+  box-shadow: 0 2px 8px rgba(6, 107, 50, 0.3);
+}
+
+/* ==========================================================================
+   CUSTOM WHITE & LOGO GREEN SELECT DROPDOWN + FILE INPUT POLISH
+   ========================================================================== */
+.custom-select-wrapper {
+  position: relative;
+  width: 100%;
+}
+
+.custom-select-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border-gold);
+  background-color: var(--bg-input);
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.custom-select-trigger:hover {
+  border-color: var(--gold-primary);
+}
+
+.custom-select-wrapper.open .custom-select-trigger,
+.custom-select-trigger:focus-visible {
+  border-color: var(--gold-primary);
+  box-shadow: 0 0 0 3px var(--gold-glow);
+}
+
+body.light-theme .custom-select-trigger {
+  background: #F8FBF9;
+  border: 1.5px solid #D3E4DA;
+  color: #0F2318;
+}
+
+body.light-theme .custom-select-wrapper.open .custom-select-trigger,
+body.light-theme .custom-select-trigger:focus-visible {
+  background: #FFFFFF;
+  border-color: #066B32;
+  box-shadow: 0 0 0 3px rgba(6, 107, 50, 0.16);
+}
+
+.custom-select-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.custom-select-chevron {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--gold-primary);
+  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.custom-select-wrapper.open .custom-select-chevron {
+  transform: rotate(180deg);
+}
+
+.custom-select-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  background: var(--bg-card);
+  border: 1.5px solid var(--border-gold);
+  border-radius: 13px;
+  padding: 6px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
+  z-index: 1200;
+  max-height: 230px;
+  overflow-y: auto;
+  display: none;
+  flex-direction: column;
+  gap: 3px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(6, 107, 50, 0.35) transparent;
+}
+
+.custom-select-wrapper.open .custom-select-menu {
+  display: flex;
+  animation: cselectFadeIn 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.custom-select-wrapper.open-up .custom-select-menu {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+@keyframes cselectFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+body.light-theme .custom-select-menu {
+  background: #FFFFFF;
+  border: 1.5px solid #CBE3D5;
+  box-shadow: 0 14px 36px rgba(6, 107, 50, 0.16), 0 4px 12px rgba(15, 35, 24, 0.08);
+}
+
+.custom-select-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.custom-select-option:hover {
+  background: rgba(22, 163, 74, 0.16);
+  color: var(--gold-light);
+}
+
+body.light-theme .custom-select-option {
+  color: #163022;
+}
+
+body.light-theme .custom-select-option:hover {
+  background: #E8F5EE;
+  color: #066B32;
+}
+
+.custom-select-option.selected {
+  background: linear-gradient(135deg, #0A8A42, #066B32) !important;
+  color: #FFFFFF !important;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(6, 107, 50, 0.25);
+}
+
+.custom-select-check {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  opacity: 0;
+}
+
+.custom-select-option.selected .custom-select-check {
+  opacity: 1;
+  color: #FFFFFF;
+}
+
+/* Polished File Input Selector Button */
+input[type="file"].form-input {
+  padding: 7px 10px;
+  cursor: pointer;
+}
+
+input[type="file"].form-input::file-selector-button {
+  margin-right: 12px;
+  padding: 6px 13px;
+  border-radius: 8px;
+  border: 1px solid #B7DEC8;
+  background: #E8F5EE;
+  color: #066B32;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+input[type="file"].form-input::file-selector-button:hover {
+  background: #066B32;
+  color: #FFFFFF;
+  border-color: #066B32;
+}
+
+body:not(.light-theme) input[type="file"].form-input::file-selector-button {
+  background: rgba(22, 163, 74, 0.18);
+  color: #86EFAC;
+  border-color: rgba(22, 163, 74, 0.35);
+}
+
+body:not(.light-theme) input[type="file"].form-input::file-selector-button:hover {
+  background: #066B32;
+  color: #FFFFFF;
+  border-color: #16A34A;
 }
 
 .thermal-header-row {

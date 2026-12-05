@@ -8,54 +8,56 @@
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         :root {
-            --gold:         #D4AF37;
-            --gold-light:   #F3E5AB;
-            --gold-dark:    #997A15;
-            --gold-glow:    rgba(212, 175, 55, 0.35);
+            --gold:         #16A34A;
+            --gold-primary: #16A34A;
+            --gold-light:   #86EFAC;
+            --gold-dark:    #066B32;
+            --gold-glow:    rgba(22, 163, 74, 0.32);
 
-            --black:        #0A0A0B;
-            --black-soft:   #141416;
-            --card-dark:    #1C1B1E;
-            --card-hover:   #252428;
-            --bg-input:     #1C1B1E;
+            --black:        #09100C;
+            --black-soft:   #0F1914;
+            --card-dark:    #14211A;
+            --card-hover:   #1A2B22;
+            --bg-input:     #132019;
 
-            --text-light:   #F5F5F7;
-            --text-muted:   #A39988;
-            --border-gold:  rgba(212, 175, 55, 0.25);
+            --text-light:   #F2FAF5;
+            --text-muted:   #93ADA0;
+            --border-gold:  rgba(22, 163, 74, 0.28);
             --border-subtle:rgba(255, 255, 255, 0.08);
 
-            --promo-bg:     linear-gradient(135deg, rgba(212, 175, 55, 0.18), rgba(239, 68, 68, 0.22));
-            --promo-border: rgba(212, 175, 55, 0.35);
-            --promo-title:  #F3E5AB;
-            --promo-desc:   #D1D5DB;
+            --promo-bg:     linear-gradient(135deg, rgba(22, 163, 74, 0.2), rgba(6, 107, 50, 0.28));
+            --promo-border: rgba(22, 163, 74, 0.4);
+            --promo-title:  #86EFAC;
+            --promo-desc:   #D1FAE5;
 
             --radius:       16px;
             --radius-full:  9999px;
             --transition:   all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
         }
 
-        /* ── LIGHT THEME OVERRIDES (BITEPOINT STYLE) ── */
+        /* ── WHITE & LOGO GREEN LIGHT THEME (#066B32) ── */
         body.light-theme {
-            --black:        #F8F9FA;
+            --black:        #F4F9F6;
             --black-soft:   #FFFFFF;
             --card-dark:    #FFFFFF;
-            --card-hover:   #F1F5F9;
-            --bg-input:     #F8FAFC;
+            --card-hover:   #EDF6F0;
+            --bg-input:     #F8FBF9;
 
-            --gold:         #FFC043;
-            --gold-light:   #FFE59E;
-            --gold-dark:    #E0A225;
-            --gold-glow:    rgba(255, 192, 67, 0.35);
+            --gold:         #066B32;
+            --gold-primary: #066B32;
+            --gold-light:   #0A8A42;
+            --gold-dark:    #044E24;
+            --gold-glow:    rgba(6, 107, 50, 0.25);
 
-            --text-light:   #1E293B;
-            --text-muted:   #64748B;
-            --border-gold:  #E2E8F0;
-            --border-subtle:#E2E8F0;
+            --text-light:   #0F2318;
+            --text-muted:   #52685B;
+            --border-gold:  #CBE3D5;
+            --border-subtle:#E2ECE6;
 
-            --promo-bg:     linear-gradient(135deg, rgba(255, 192, 67, 0.18), rgba(239, 68, 68, 0.10));
-            --promo-border: rgba(255, 192, 67, 0.5);
-            --promo-title:  #0F172A;
-            --promo-desc:   #475569;
+            --promo-bg:     linear-gradient(135deg, #E8F5EE, #F4FBF7);
+            --promo-border: #B7DEC8;
+            --promo-title:  #044E24;
+            --promo-desc:   #2D5A40;
 
             background-color: var(--black);
             color: var(--text-light);
@@ -106,19 +108,21 @@
         }
 
         .header-logo {
-            width: 38px;
-            height: 38px;
+            width: 40px;
+            height: 40px;
             border-radius: 50%;
             overflow: hidden;
             border: 2px solid var(--gold);
-            box-shadow: 0 0 10px var(--gold-glow);
+            background: #FFFFFF;
+            padding: 2px;
+            box-shadow: 0 2px 10px var(--gold-glow);
             flex-shrink: 0;
         }
 
         .header-logo img {
             width: 100%;
             height: 100%;
-            object-fit: cover;
+            object-fit: contain;
         }
 
         .header h3 {
@@ -132,7 +136,7 @@
         }
 
         body.light-theme .header h3 {
-            background: linear-gradient(90deg, #997A15, #B45309);
+            background: linear-gradient(90deg, #066B32, #0A8A42);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
         }
@@ -169,8 +173,9 @@
 
         body.light-theme .theme-toggle-btn {
             background: #FFFFFF;
-            color: #B45309;
-            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            color: #066B32;
+            border-color: #CBE3D5;
+            box-shadow: 0 2px 5px rgba(6, 107, 50, 0.08);
         }
 
         .theme-toggle-btn:active {
@@ -187,7 +192,8 @@
         }
 
         body.light-theme .mini-lang-selector {
-            background: #F3F4F6;
+            background: #EDF6F0;
+            border-color: #CBE3D5;
         }
 
         .mini-lang-btn {
@@ -203,15 +209,15 @@
         }
 
         .mini-lang-btn.active {
-            background: linear-gradient(135deg, var(--gold), var(--gold-dark));
-            color: #0A0A0B;
+            background: linear-gradient(135deg, #0A8A42, #066B32);
+            color: #FFFFFF;
             box-shadow: 0 2px 6px var(--gold-glow);
         }
 
         body.light-theme .mini-lang-btn.active {
-            background: linear-gradient(135deg, #D4AF37, #B45309);
+            background: linear-gradient(135deg, #0A8A42, #066B32);
             color: #FFFFFF;
-            box-shadow: 0 2px 6px rgba(180, 83, 9, 0.3);
+            box-shadow: 0 2px 6px rgba(6, 107, 50, 0.3);
         }
 
         /* ── PROMOTIONS BANNER ── */
@@ -291,19 +297,19 @@
         }
 
         .tab.active {
-            background: linear-gradient(135deg, var(--gold), var(--gold-dark));
-            color: #0A0A0B;
+            background: linear-gradient(135deg, #0A8A42, #066B32);
+            color: #FFFFFF;
             border-color: transparent;
             box-shadow: 0 4px 14px var(--gold-glow);
             transform: translateY(-1px);
         }
 
         body.light-theme .tab.active {
-            background: #FFC043 !important;
-            color: #1E293B !important;
-            border-color: #FFC043 !important;
+            background: linear-gradient(135deg, #0A8A42, #066B32) !important;
+            color: #FFFFFF !important;
+            border-color: #066B32 !important;
             font-weight: 700;
-            box-shadow: 0 4px 12px rgba(255, 192, 67, 0.35);
+            box-shadow: 0 4px 12px rgba(6, 107, 50, 0.28);
         }
 
         /* ── MENU GRID ── */
@@ -339,8 +345,8 @@
         }
 
         body.light-theme .menu-item.in-cart {
-            border-color: #FFC043;
-            box-shadow: 0 0 16px rgba(255, 192, 67, 0.3);
+            border-color: #066B32;
+            box-shadow: 0 0 16px rgba(6, 107, 50, 0.22);
         }
 
         .img-container {
@@ -417,9 +423,9 @@
             width: 32px;
             height: 32px;
             border-radius: var(--radius-full);
-            background: linear-gradient(135deg, var(--gold), var(--gold-dark));
+            background: linear-gradient(135deg, #0A8A42, #066B32);
             border: none;
-            color: #0A0A0B;
+            color: #FFFFFF;
             font-size: 18px;
             font-weight: 800;
             display: flex;
@@ -430,9 +436,9 @@
         }
 
         body.light-theme .add-btn {
-            background: #FFC043;
-            color: #1E293B;
-            box-shadow: 0 2px 8px rgba(255, 192, 67, 0.35);
+            background: linear-gradient(135deg, #0A8A42, #066B32);
+            color: #FFFFFF;
+            box-shadow: 0 2px 8px rgba(6, 107, 50, 0.3);
         }
 
         .add-btn:active { transform: scale(0.9); }
@@ -507,9 +513,9 @@
         }
 
         body.light-theme .bottom-bar {
-            background: #1E293B;
-            border-top: 1px solid #334155;
-            box-shadow: 0 -4px 20px rgba(0,0,0,0.15);
+            background: #044E24;
+            border-top: 1px solid #066B32;
+            box-shadow: 0 -4px 20px rgba(4, 78, 36, 0.25);
         }
 
         .bottom-bar.visible { transform: translateY(0); }
@@ -524,7 +530,7 @@
             font-weight: 600;
         }
         body.light-theme .cart-count {
-            color: #94A3B8;
+            color: #D1FAE5;
         }
 
         .cart-total {
@@ -534,13 +540,13 @@
         }
 
         body.light-theme .cart-total {
-            color: #FFC043;
+            color: #FFFFFF;
         }
 
         .checkout-btn {
             padding: 10px 22px;
-            background: linear-gradient(135deg, var(--gold), var(--gold-dark));
-            color: #0A0A0B;
+            background: linear-gradient(135deg, #0A8A42, #066B32);
+            color: #FFFFFF;
             border: none;
             border-radius: var(--radius-full);
             font-size: 14px;
@@ -550,9 +556,9 @@
         }
 
         body.light-theme .checkout-btn {
-            background: #FFC043;
-            color: #1E293B;
-            box-shadow: 0 4px 15px rgba(255, 192, 67, 0.35);
+            background: #FFFFFF;
+            color: #066B32;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.16);
         }
 
         /* ── MODAL ── */
@@ -669,7 +675,7 @@
         body.light-theme .cart-list-item-name { color: #1E293B; }
 
         .cart-list-item-qty { color: var(--gold); font-weight: 700; margin: 0 12px; }
-        body.light-theme .cart-list-item-qty { color: #D97706; }
+        body.light-theme .cart-list-item-qty { color: #066B32; }
 
         .cart-list-item-price { font-weight: 700; color: var(--text-light); }
         body.light-theme .cart-list-item-price { color: #0F172A; }
@@ -713,16 +719,16 @@
         }
 
         .pay-opt.active {
-            background: linear-gradient(135deg, var(--gold), var(--gold-dark));
-            color: #0A0A0B;
+            background: linear-gradient(135deg, #0A8A42, #066B32);
+            color: #FFFFFF;
             border-color: transparent;
             box-shadow: 0 2px 10px var(--gold-glow);
         }
         body.light-theme .pay-opt.active {
-            background: #FFC043;
-            color: #1E293B;
-            border-color: #FFC043;
-            box-shadow: 0 2px 10px rgba(255, 192, 67, 0.35);
+            background: linear-gradient(135deg, #0A8A42, #066B32);
+            color: #FFFFFF;
+            border-color: #066B32;
+            box-shadow: 0 2px 10px rgba(6, 107, 50, 0.28);
         }
 
         /* Form inputs */
@@ -826,8 +832,8 @@
             width: 100%;
             margin-top: 16px;
             padding: 14px;
-            background: linear-gradient(135deg, var(--gold), var(--gold-dark));
-            color: #0A0A0B;
+            background: linear-gradient(135deg, #0A8A42, #066B32);
+            color: #FFFFFF;
             border: none;
             border-radius: 14px;
             font-size: 14.5px;
@@ -837,15 +843,15 @@
             box-shadow: 0 4px 18px var(--gold-glow);
         }
         body.light-theme .final-checkout-btn {
-            background: #FFC043;
-            color: #1E293B;
-            box-shadow: 0 4px 18px rgba(255, 192, 67, 0.35);
+            background: linear-gradient(135deg, #0A8A42, #066B32);
+            color: #FFFFFF;
+            box-shadow: 0 4px 18px rgba(6, 107, 50, 0.32);
         }
 
         .btn-apply-promo {
             padding: 10px 16px;
-            background: linear-gradient(135deg, var(--gold), var(--gold-dark));
-            color: #0A0A0B;
+            background: linear-gradient(135deg, #0A8A42, #066B32);
+            color: #FFFFFF;
             border: none;
             border-radius: 12px;
             font-size: 13px;
@@ -856,14 +862,32 @@
             transition: var(--transition);
         }
         body.light-theme .btn-apply-promo {
-            background: #FFC043;
-            color: #1E293B;
-            box-shadow: 0 2px 8px rgba(255, 192, 67, 0.35);
+            background: linear-gradient(135deg, #0A8A42, #066B32);
+            color: #FFFFFF;
+            box-shadow: 0 2px 8px rgba(6, 107, 50, 0.28);
         }
         .btn-apply-promo:active {
             transform: scale(0.95);
         }
-        .final-checkout-btn:disabled { opacity: 0.6; }
+        .btn-primary {
+            background: linear-gradient(135deg, #0A8A42, #066B32);
+            color: #FFFFFF;
+            border: none;
+            cursor: pointer;
+            box-shadow: 0 4px 14px rgba(6, 107, 50, 0.28);
+        }
+        input[type="file"].form-input::file-selector-button {
+            margin-right: 10px;
+            padding: 6px 12px;
+            border-radius: 8px;
+            border: 1px solid #B7DEC8;
+            background: #E8F5EE;
+            color: #066B32;
+            font-family: inherit;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+        }
         .final-checkout-btn:disabled { opacity: 0.6; }
     </style>
 </head>
@@ -873,7 +897,7 @@
     <div class="header">
         <div class="header-brand">
             <div class="header-logo">
-                <img id="header-app-logo" src="/static/cafe_logo.png" alt="Logo">
+                <img id="header-app-logo" src="/static/cafe_logo.png?v=20261205d" alt="Logo">
             </div>
             <div>
                 <h3 id="app-restaurant-name">City Milliy Taomlar</h3>
@@ -915,11 +939,11 @@
     </div>
 
     <!-- Success Screen Overlay -->
-    <div id="success-overlay" style="display:none; position:fixed; top:0;left:0;right:0;bottom:0; background:linear-gradient(135deg,#0d0d0d,#1a1500); z-index:9999; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:40px;">
-        <div style="width:90px;height:90px; background:linear-gradient(135deg,#D4AF37,#997A15); border-radius:50%; display:flex;align-items:center;justify-content:center; font-size:42px; margin-bottom:20px; box-shadow: 0 0 30px rgba(212,175,55,0.5);"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#10B981" stroke-width="3" style="vertical-align: middle; margin-right: 4px;"><polyline points="20 6 9 17 4 12"></polyline></svg></div>
-        <h2 id="success-title" style="font-family:'Playfair Display',serif; color:#D4AF37; font-size:24px; margin-bottom:8px;">Buyurtma qabul qilindi!</h2>
-        <p id="success-sub" style="color:#A39988;font-size:13.5px;margin-bottom:10px;">Admin tasdiqlashini kutmoqda...</p>
-        <p id="success-notify" style="color:#78716C;font-size:12px;">Tasdiqlangach Telegramda xabar olasiz</p>
+    <div id="success-overlay" style="display:none; position:fixed; top:0;left:0;right:0;bottom:0; background:linear-gradient(135deg,#F4F9F6,#E8F5EE); z-index:9999; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:40px;">
+        <div style="width:90px;height:90px; background:linear-gradient(135deg,#0A8A42,#066B32); border-radius:50%; display:flex;align-items:center;justify-content:center; font-size:42px; margin-bottom:20px; box-shadow: 0 8px 30px rgba(6,107,50,0.35);"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></div>
+        <h2 id="success-title" style="font-family:'Poppins',sans-serif; font-weight:800; color:#066B32; font-size:24px; margin-bottom:8px;">Buyurtma qabul qilindi!</h2>
+        <p id="success-sub" style="color:#52685B;font-size:13.5px;margin-bottom:10px;">Admin tasdiqlashini kutmoqda...</p>
+        <p id="success-notify" style="color:#7D9486;font-size:12px;">Tasdiqlangach Telegramda xabar olasiz</p>
     </div>
 
     <!-- Cart / Checkout Modal -->
@@ -943,7 +967,7 @@
             <div class="checkout-form">
                 <div style="display: flex; gap: 8px; margin-bottom: 8px;">
                     <input type="tel" id="form-phone" placeholder="Telefon raqam (+998901234567)" class="form-input" style="flex: 1; margin-bottom: 0;">
-                    <button type="button" class="btn" onclick="openPhoneModal()" style="width: auto; padding: 0 14px; border-radius: 12px; font-size: 12.5px; font-weight: 700; background: rgba(212, 175, 55, 0.12); border: 1px solid var(--border-gold); color: var(--gold-primary); white-space: nowrap; display: flex; align-items: center; gap: 4px;">
+                    <button type="button" class="btn" onclick="openPhoneModal()" style="width: auto; padding: 0 14px; border-radius: 12px; font-size: 12.5px; font-weight: 700; background: rgba(6, 107, 50, 0.12); border: 1px solid var(--border-gold); color: var(--gold); white-space: nowrap; display: flex; align-items: center; gap: 4px;">
                         <span>📱 Ulash</span>
                     </button>
                 </div>
@@ -1471,7 +1495,7 @@
         };
 
         let currentLang = localStorage.getItem('webapp_lang') || 'uz';
-        let currentTheme = localStorage.getItem('webapp_theme') || 'dark';
+        let currentTheme = localStorage.getItem('webapp_theme') || 'light';
 
         function t(key) {
             const dict = appI18n[currentLang] || appI18n.uz;
