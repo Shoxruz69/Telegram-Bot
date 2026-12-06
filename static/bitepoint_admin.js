@@ -3667,20 +3667,16 @@ function renderPosMenuGrid() {
   let groups = groupDishesByPortion(items);
 
   if (state.posSearch) {
-    const q = state.posSearch;
+    const tokens = state.posSearch.split(/\s+/).filter(Boolean);
     groups = groups.filter(group => {
       const cat = (state.categories || []).find(c => c.id === group.category_id);
-      const catName = cat ? getCategoryName(cat).toLowerCase() : '';
-      if ((group.baseName || '').toLowerCase().includes(q)) return true;
-      if ((group.description || '').toLowerCase().includes(q)) return true;
-      if (catName.includes(q)) return true;
-      return group.variants.some(v => {
+      const catName = cat ? getCategoryName(cat) : '';
+      const variantText = group.variants.map(v => {
         const d = v.originalDish;
-        return (getDishName(d) || '').toLowerCase().includes(q)
-          || (d.name || '').toLowerCase().includes(q)
-          || (v.label || '').toLowerCase().includes(q)
-          || (v.shortLabel || '').toLowerCase().includes(q);
-      });
+        return `${getDishName(d) || ''} ${d.name || ''} ${v.label || ''} ${v.shortLabel || ''}`;
+      }).join(' ');
+      const haystack = `${group.baseName || ''} ${group.description || ''} ${catName} ${variantText}`.toLowerCase();
+      return tokens.every(tok => haystack.includes(tok));
     });
   }
 

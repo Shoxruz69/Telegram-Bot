@@ -2024,7 +2024,7 @@
 
         function t(key) {
             const dict = appI18n[currentLang] || appI18n.uz;
-            return dict[key] || key;
+            return Object.prototype.hasOwnProperty.call(dict, key) ? dict[key] : key;
         }
 
         function getCategoryName(category) {
@@ -3077,11 +3077,11 @@
                     const safeTitle = escapeHtmlApp(group.baseName);
                     const safeKey = escapeHtmlApp(group.groupKey);
                     const minPriceFormatted = formatCompactPrice(group.minPrice);
-                    const fromPrefix = t('price_from_prefix');
-                    const fromSuffix = t('price_from_suffix');
-                    const fromPriceText = fromPrefix
-                        ? `${fromPrefix} ${minPriceFormatted} ${curr}`
-                        : `${minPriceFormatted} ${curr} ${fromSuffix}`.trim();
+                    const fromPriceText = currentLang === 'ru'
+                        ? `от ${minPriceFormatted} ${curr}`
+                        : currentLang === 'en'
+                            ? `from ${minPriceFormatted} ${curr}`
+                            : `${minPriceFormatted} ${curr} dan`;
 
                     const div = document.createElement('div');
                     div.className = `menu-item multi-portion-card${groupCartCount > 0 ? ' in-cart' : ''}`;
