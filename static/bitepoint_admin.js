@@ -1905,6 +1905,7 @@ function openDishModal(dishId = null, initialMode = 'ready') {
     if (catSelect) catSelect.value = dish.category_id;
     setDishModalMode('ready');
     if (title) title.textContent = t('edit_dish_modal_title');
+    resetDishPortionsUI(true);
   } else {
     if (modeSwitcher) modeSwitcher.style.display = 'grid';
     form.reset();
@@ -1912,6 +1913,7 @@ function openDishModal(dishId = null, initialMode = 'ready') {
     const calEl = document.getElementById('dish-calories');
     if (calEl) calEl.value = '';
     setDishModalMode(initialMode === 'builder' ? 'builder' : 'ready');
+    resetDishPortionsUI(false);
   }
 
   refreshCustomSelect(catSelect);
@@ -2046,6 +2048,150 @@ function closeDishModal() {
   if (modal) modal.classList.remove('active');
 }
 
+const DISH_PORTION_TEMPLATES = {
+  portions: [
+    { label: '0.5 porsiya', priceHint: '8000' },
+    { label: '1 porsiya', priceHint: '16000' },
+    { label: '1.5 porsiya', priceHint: '24000' }
+  ],
+  liters: [
+    { label: '0.5L', priceHint: '8000' },
+    { label: '1L', priceHint: '12000' },
+    { label: '1.5L', priceHint: '15000' }
+  ],
+  sizes: [
+    { label: 'Oddiy', priceHint: '30000' },
+    { label: 'Katta', priceHint: '35000' }
+  ]
+};
+
+function resetDishPortionsUI(isEditMode) {
+  const wrap = document.getElementById('dish-portions-toggle-wrap');
+  const checkbox = document.getElementById('dish-has-portions');
+  const rowsContainer = document.getElementById('dish-portions-rows');
+
+  if (wrap) wrap.style.display = isEditMode ? 'none' : 'block';
+  if (checkbox) checkbox.checked = false;
+  if (rowsContainer) rowsContainer.innerHTML = '';
+  toggleDishPortionsMode(false);
+}
+
+function toggleDishPortionsMode(enabled) {
+  const isOn = Boolean(enabled);
+  const panel = document.getElementById('dish-portions-panel');
+  const singlePriceGroup = document.getElementById('dish-single-price-group');
+  const priceInput = document.getElementById('dish-price');
+  const pricingRow = document.getElementById('dish-pricing-row');
+  const rowsContainer = document.getElementById('dish-portions-rows');
+
+  if (panel) panel.style.display = isOn ? 'flex' : 'none';
+  if (singlePriceGroup) singlePriceGroup.style.display = isOn ? 'none' : 'block';
+  if (priceInput) priceInput.required = !isOn;
+  if (pricingRow) pricingRow.style.gridTemplateColumns = isOn ? '1fr 1fr' : '1fr 1fr 1fr';
+
+  if (isOn && rowsContainer && rowsContainer.children.length === 0) {
+    applyDishPortionTemplate('portions', false);
+  }
+  updateDishPortionsMeta();
+}
+
+function updateDishPortionsMeta() {
+  const rowsContainer = document.getElementById('dish-portions-rows');
+  const subEl = document.getElementById('dish-portions-toggle-sub');
+  const checkbox = document.getElementById('dish-has-portions');
+  const count = rowsContainer ? rowsContainer.children.length : 0;
+
+  if (rowsContainer) {
+    Array.from(rowsContainer.querySelectorAll('.dish-portion-remove-btn')).forEach(btn => {
+      btn.disabled = count <= 1;
+    });
+  }
+
+  if (subEl) {
+    if (checkbox && checkbox.checked && count > 0) {
+      subEl.textContent = `Bitta formadan ${count} ta porsiyani birdan saqlash`;
+    } else {
+      subEl.textContent = "Bitta formadan bir nechta porsiyani birdan saqlash";
+    }
+  }
+}
+
+function addDishPortionRow(labelVal = '', priceVal = '', pricePlaceholder = "Narxi (so'm)", shouldFocus = true) {
+  const rowsContainer = document.getElementById('dish-portions-rows');
+  if (!rowsContainer) return null;
+
+  const row = document.createElement('div');
+  row.className = 'dish-portion-row';
+
+  const labelInput = document.createElement('input');
+  labelInput.type = 'text';
+  labelInput.className = 'dish-portion-label-input';
+  labelInput.placeholder = 'Porsiya nomi (masalan: 0.5 porsiya)';
+  labelInput.value = labelVal || '';
+
+  const priceInput = document.createElement('input');
+  priceInput.type = 'number';
+  priceInput.min = '0';
+  priceInput.inputMode = 'numeric';
+  priceInput.className = 'dish-portion-price-input';
+  priceInput.placeholder = pricePlaceholder || "Narxi (so'm)";
+  priceInput.value = priceVal !== '' && priceVal !== null && priceVal !== undefined ? String(priceVal) : '';
+
+  const delBtn = document.createElement('button');
+  delBtn.type = 'button';
+  delBtn.className = 'dish-portion-remove-btn';
+  delBtn.title = "O'chirish";
+  delBtn.textContent = '×';
+  delBtn.addEventListener('click', () => {
+    if (rowsContainer.children.length <= 1) return;
+    row.remove();
+    updateDishPortionsMeta();
+  });
+
+  row.appendChild(labelInput);
+  row.appendChild(priceInput);
+  row.appendChild(delBtn);
+  rowsContainer.appendChild(row);
+  updateDishPortionsMeta();
+
+  if (shouldFocus) {
+    (labelVal ? priceInput : labelInput).focus();
+  }
+  return row;
+}
+
+function applyDishPortionTemplate(templateKey, shouldFocusFirst = true) {
+  const rowsContainer = document.getElementById('dish-portions-rows');
+  const tpl = DISH_PORTION_TEMPLATES[templateKey];
+  if (!rowsContainer || !tpl) return;
+
+  rowsContainer.innerHTML = '';
+  let firstPriceInput = null;
+  tpl.forEach((item, idx) => {
+    const row = addDishPortionRow(item.label, '', item.priceHint || "Narxi (so'm)", false);
+    if (idx === 0 && row) {
+      firstPriceInput = row.querySelector('.dish-portion-price-input');
+    }
+  });
+  updateDishPortionsMeta();
+  if (shouldFocusFirst && firstPriceInput) {
+    firstPriceInput.focus();
+  }
+}
+
+function formatDishNameWithPortion(baseName, portionLabel) {
+  const cleanBase = String(baseName || '').trim();
+  const cleanPortion = String(portionLabel || '').trim().replace(/^\((.*)\)$/, '$1').trim();
+  if (!cleanPortion) return cleanBase;
+
+  // Volume suffixes (0.5L, 1L, 1.5L, 500ml) append without parentheses: "Coca-Cola 0.5L"
+  if (/^\d+(?:[.,]\d+)?\s*(?:l|л|ml|мл)$/i.test(cleanPortion)) {
+    return `${cleanBase} ${cleanPortion}`;
+  }
+  // All other portions/sizes append in parentheses: "Kasha (0.5 porsiya)", "Bifshteks (Katta)"
+  return `${cleanBase} (${cleanPortion})`;
+}
+
 async function saveDish(e) {
   e.preventDefault();
   const id = document.getElementById('dish-id').value;
@@ -2060,6 +2206,97 @@ async function saveDish(e) {
   const description_ru = document.getElementById('dish-description-ru') ? document.getElementById('dish-description-ru').value.trim() : '';
   const description_en = document.getElementById('dish-description-en') ? document.getElementById('dish-description-en').value.trim() : '';
   const image_url = document.getElementById('dish-image-url').value.trim();
+
+  const hasPortionsToggle = document.getElementById('dish-has-portions');
+  const isMultiPortionCreate = !id && hasPortionsToggle && hasPortionsToggle.checked;
+
+  if (isMultiPortionCreate) {
+    const rowsContainer = document.getElementById('dish-portions-rows');
+    const rowEls = rowsContainer ? Array.from(rowsContainer.querySelectorAll('.dish-portion-row')) : [];
+    const portionEntries = [];
+
+    for (const rowEl of rowEls) {
+      const labelEl = rowEl.querySelector('.dish-portion-label-input');
+      const priceEl = rowEl.querySelector('.dish-portion-price-input');
+      const pLabel = labelEl ? labelEl.value.trim() : '';
+      const rawPrice = priceEl ? priceEl.value.trim() : '';
+
+      // Skip completely empty rows
+      if (!pLabel && !rawPrice) continue;
+
+      const pPrice = parseInt(rawPrice, 10);
+      if (!pLabel) {
+        showToast("Porsiya nomini kiriting!", "error");
+        if (labelEl) labelEl.focus();
+        return;
+      }
+      if (!rawPrice || isNaN(pPrice) || pPrice <= 0) {
+        showToast(`"${pLabel}" uchun narxni kiriting!`, "error");
+        if (priceEl) priceEl.focus();
+        return;
+      }
+      portionEntries.push({ label: pLabel, price: pPrice });
+    }
+
+    if (portionEntries.length === 0) {
+      showToast("Kamida bitta porsiya nomi va narxini kiriting!", "error");
+      return;
+    }
+
+    const submitBtn = document.querySelector('#dish-form button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
+
+    let createdCount = 0;
+    let lastError = '';
+    try {
+      for (const entry of portionEntries) {
+        const baseRu = name_ru || name;
+        const baseEn = name_en || name;
+        const payload = {
+          name: formatDishNameWithPortion(name, entry.label),
+          name_ru: formatDishNameWithPortion(baseRu, entry.label),
+          name_en: formatDishNameWithPortion(baseEn, entry.label),
+          price: entry.price,
+          old_price,
+          calories,
+          category_id,
+          description,
+          description_ru: description_ru || description,
+          description_en: description_en || description,
+          image_url
+        };
+        const res = await apiFetch('/api/admin/menu/create', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.success) {
+          createdCount++;
+        } else {
+          lastError = data.error || 'Error';
+        }
+      }
+
+      if (createdCount > 0) {
+        showToast(`${createdCount} ta porsiya muvaffaqiyatli qo'shildi`, "success");
+        closeDishModal();
+        await fetchMenuAndCategories();
+        renderMenuView();
+        if (state.currentTab === 'pos') {
+          renderPosMenuGrid();
+        }
+      } else {
+        showToast(lastError || "Saqlashda xatolik yuz berdi", "error");
+      }
+    } catch (err) {
+      if (err && err.isUnauthorized) return;
+      showToast("Server connection error", "error");
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+    return;
+  }
 
   const payload = { 
     name, 
@@ -2088,6 +2325,9 @@ async function saveDish(e) {
       closeDishModal();
       await fetchMenuAndCategories();
       renderMenuView();
+      if (state.currentTab === 'pos') {
+        renderPosMenuGrid();
+      }
     } else {
       showToast(data.error || "Error", "error");
     }
@@ -3472,7 +3712,7 @@ function parsePortionFromName(rawName) {
       return { base, portion: label, shortLabel: label, kind: 'volume', numVal: parseFloat(num) };
     }
 
-    const sizeWord = inner.match(/^(katta|kichik|oddiy|standart|o['ʻ`’]?rta|full|large|small|medium|regular|mini|большой|большая|маленький|маленькая|средний|обычный|полная)$/i);
+    const sizeWord = inner.match(/^(katta|kichik|oddiy|standart|o['ʻ`’]?rta|stakan|стакан|glass|full|large|small|medium|regular|mini|большой|большая|маленький|маленькая|средний|обычный|полная)$/i);
     if (sizeWord && base) {
       const cap = inner.charAt(0).toUpperCase() + inner.slice(1).toLowerCase();
       return { base, portion: cap, shortLabel: cap, kind: 'size' };

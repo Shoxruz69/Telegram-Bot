@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>City Milliy Taomlar — Admin Panel</title>
-  <link rel="stylesheet" href="/static/bitepoint_admin.css?v=20261206c">
+  <link rel="stylesheet" href="/static/bitepoint_admin.css?v=20261207a">
   <link rel="icon" href="/static/cafe_logo.png?v=20261205d" type="image/png">
 </head>
 <body>
@@ -938,8 +938,35 @@ Quyidagi tugma orqali menyuni ochib buyurtma berishingiz mumkin:</div>
           </div>
         </div>
 
-        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
-          <div class="form-group">
+        <!-- Multi-Portion / Size Toggle & Rows (Create mode only) -->
+        <div id="dish-portions-toggle-wrap" class="dish-portions-card">
+          <label class="dish-portions-toggle-row" for="dish-has-portions">
+            <div class="dish-portions-toggle-copy">
+              <span class="dish-portions-toggle-title">Bir nechta porsiya / hajm bor</span>
+              <span class="dish-portions-toggle-sub" id="dish-portions-toggle-sub">Bitta formadan bir nechta porsiyani birdan saqlash</span>
+            </div>
+            <span class="dish-portions-switch">
+              <input type="checkbox" id="dish-has-portions" onchange="toggleDishPortionsMode(this.checked)">
+              <span class="dish-portions-slider"></span>
+            </span>
+          </label>
+
+          <div id="dish-portions-panel" class="dish-portions-panel" style="display: none;">
+            <div class="dish-portions-presets-row">
+              <span class="dish-portions-presets-lbl">Tezkor shablon:</span>
+              <button type="button" class="dish-portion-preset-btn" onclick="applyDishPortionTemplate('portions')">0.5 / 1 / 1.5</button>
+              <button type="button" class="dish-portion-preset-btn" onclick="applyDishPortionTemplate('liters')">0.5L / 1L / 1.5L</button>
+              <button type="button" class="dish-portion-preset-btn" onclick="applyDishPortionTemplate('sizes')">Oddiy / Katta</button>
+            </div>
+
+            <div id="dish-portions-rows" class="dish-portions-rows"></div>
+
+            <button type="button" class="dish-portion-add-btn" onclick="addDishPortionRow()">+ Yana porsiya qo'shish</button>
+          </div>
+        </div>
+
+        <div id="dish-pricing-row" style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
+          <div class="form-group" id="dish-single-price-group">
             <label class="form-label">Sotuv Narxi (so'm)</label>
             <input type="number" id="dish-price" class="form-input" required placeholder="35000">
           </div>
@@ -1380,6 +1407,6 @@ Quyidagi tugma orqali menyuni ochib buyurtma berishingiz mumkin:</div>
   <!-- Toast Container -->
   <div class="toast-container" id="toast-container"></div>
 
-  <script src="/static/bitepoint_admin.js?v=20261206d"></script></script>
+  <script src="/static/bitepoint_admin.js?v=20261207a"></script></script>
 </body>
 </html>

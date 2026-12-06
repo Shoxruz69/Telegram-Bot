@@ -2228,7 +2228,7 @@
                     return { base, portion: label, shortLabel: label, kind: 'volume', numVal: parseFloat(num) };
                 }
 
-                const sizeWord = inner.match(/^(katta|kichik|oddiy|standart|o['ʻ`’]?rta|full|large|small|medium|regular|mini|большой|большая|маленький|маленькая|средний|обычный|полная)$/i);
+                const sizeWord = inner.match(/^(katta|kichik|oddiy|standart|o['ʻ`’]?rta|stakan|стакан|glass|full|large|small|medium|regular|mini|большой|большая|маленький|маленькая|средний|обычный|полная)$/i);
                 if (sizeWord && base) {
                     const cap = inner.charAt(0).toUpperCase() + inner.slice(1).toLowerCase();
                     return { base, portion: cap, shortLabel: cap, kind: 'size' };
