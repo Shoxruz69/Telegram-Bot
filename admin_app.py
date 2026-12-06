@@ -41,6 +41,7 @@ _is_production = bool(
     or os.getenv('ENV', '').lower() == 'production'
 )
 _cookie_secure_env = os.getenv('SESSION_COOKIE_SECURE', '').strip().lower()
+app.config['SESSION_PERMANENT'] = False
 app.config['SESSION_COOKIE_HTTPONLY'] = True
 app.config['SESSION_COOKIE_SECURE'] = (
     _cookie_secure_env in ('1', 'true', 'yes') if _cookie_secure_env else _is_production
@@ -58,6 +59,14 @@ def add_security_headers(response):
         )
     else:
         response.headers.setdefault('X-Frame-Options', 'DENY')
+    if (
+        request.path in ('/', '/admin', '/admin/', '/login', '/logout')
+        or request.path.startswith('/api/admin/')
+        or request.path.startswith('/flask-admin')
+    ):
+        response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+        response.headers['Pragma'] = 'no-cache'
+        response.headers['Expires'] = '0'
     response.headers.setdefault('X-Content-Type-Options', 'nosniff')
     response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
     response.headers.setdefault('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
@@ -69,10 +78,18 @@ def robots_txt():
     return app.response_class("User-agent: *\nDisallow: /\n", mimetype='text/plain')
 
 
+def is_admin_authenticated():
+    return (
+        session.get('logged_in') is True
+        and session.get('user_type') == 'admin'
+        and bool(session.get('tenant_id'))
+    )
+
+
 def login_required(f):
     @wraps(f)
     def decorated_function(*args, **kwargs):
-        if not session.get('logged_in') and not session.get('user_type'):
+        if not is_admin_authenticated():
             if request.path.startswith('/api/'):
                 return jsonify({'error': 'Unauthorized'}), 401
             return redirect(url_for('login_view', next=request.path))
@@ -1785,8 +1802,6 @@ def sync_tenants_backup_json():
 @app.route('/login', methods=['GET', 'POST'])
 def login_view():
     if request.method == 'GET':
-        if session.get('logged_in') or session.get('user_type'):
-            return redirect(get_safe_redirect(request.args.get('next', '')))
         return render_template('login.html')
 
     client_ip = get_client_ip()
@@ -1833,6 +1848,7 @@ def login_view():
                 return jsonify({'success': False, 'error': "Ushbu admin hisobi faoliyati to'xtatilgan yoki bloklangan!"}), 403
             clear_failed_logins(client_ip)
             session.clear()
+            session.permanent = False
             session['logged_in'] = True
             session['user_type'] = 'admin'
             session['tenant_id'] = t.id
@@ -1858,6 +1874,7 @@ def login_view():
             return jsonify({'success': False, 'error': "Ushbu admin hisobi faoliyati to'xtatilgan yoki bloklangan!"}), 403
         clear_failed_logins(client_ip)
         session.clear()
+        session.permanent = False
         session['logged_in'] = True
         session['user_type'] = 'admin'
         session['tenant_id'] = t.id
@@ -1872,15 +1889,19 @@ def login_view():
 @app.route('/logout')
 def logout_view():
     session.clear()
-    return redirect('/login')
+    next_url = request.args.get('next', '').strip()
+    if next_url:
+        safe_next = get_safe_redirect(next_url, default='/admin')
+        return redirect(url_for('login_view', next=safe_next))
+    return redirect(url_for('login_view'))
 
 
 # --- Bitepoint Modern POS & Admin Panel Routes ---
 @app.route('/')
 def index_redirect():
-    if session.get('logged_in') or session.get('user_type'):
+    if is_admin_authenticated():
         return redirect('/admin')
-    return redirect('/login')
+    return redirect(url_for('login_view', next='/admin'))
 
 @app.route('/admin')
 @app.route('/admin/')
@@ -3487,8 +3508,22 @@ def api_admin_upload_image():
 
 
 # --- Flask-Admin Fallback Panel ---
+class SecureAdminIndexView(AdminIndexView):
+    def is_accessible(self):
+        return is_admin_authenticated()
+
+    def inaccessible_callback(self, name, **kwargs):
+        return redirect(url_for('login_view', next=request.path))
+
+
 class ThemedModelView(ModelView):
     extra_css = ['/static/admin_theme.css']
+
+    def is_accessible(self):
+        return is_admin_authenticated()
+
+    def inaccessible_callback(self, name, **kwargs):
+        return redirect(url_for('login_view', next=request.path))
 
 class MenuAdminView(ThemedModelView):
     column_list = ('id', 'category', 'name', 'description', 'price', 'old_price', 'image_url')
@@ -3523,7 +3558,7 @@ def _display_order_id(view, context, model, name):
     display_no = model.daily_id or model.id
     return Markup(f"<b>#{display_no}</b>")
 
-class OrderAdminView(ModelView):
+class OrderAdminView(ThemedModelView):
     list_template = 'admin/order_list.html'
     extra_css = ['/static/admin_theme.css']
     column_default_sort = ('id', 'desc')
@@ -3715,7 +3750,13 @@ class PromotionAdminView(ThemedModelView):
     can_edit = True
     can_delete = True
 
-flask_admin = Admin(app, name='City Milliy Taomlar DB', url='/flask-admin', endpoint='flask_admin')
+flask_admin = Admin(
+    app,
+    name='City Milliy Taomlar DB',
+    url='/flask-admin',
+    endpoint='flask_admin',
+    index_view=SecureAdminIndexView(url='/flask-admin', endpoint='flask_admin')
+)
 flask_admin.add_view(OrderAdminView(Order, db.session, name="📦 Buyurtmalar"))
 flask_admin.add_view(MenuAdminView(Menu, db.session, name="🍔 Menyu (Taomlar)"))
 flask_admin.add_view(PromotionAdminView(Promotion, db.session, name="🏷️ Chegirmalar"))

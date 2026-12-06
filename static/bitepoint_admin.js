@@ -600,6 +600,9 @@ function safeTel(phone) {
 async function apiFetch(url, options = {}) {
   const res = await fetch(url, options);
   if (res.status === 401) {
+    try {
+      sessionStorage.removeItem('admin_pin_ok');
+    } catch (e) {}
     if (state.pollTimer) {
       clearInterval(state.pollTimer);
       state.pollTimer = null;

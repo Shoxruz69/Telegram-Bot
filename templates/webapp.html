@@ -179,7 +179,7 @@
         }
 
         .theme-toggle-btn:active {
-            transform: scale(0.92);
+            transform: scale(0.96);
         }
 
         .mini-lang-selector {
@@ -328,7 +328,7 @@
             box-shadow: 0 4px 15px rgba(0,0,0,0.3);
             display: flex;
             flex-direction: column;
-            transition: transform 0.2s, box-shadow 0.2s;
+            transition: transform 120ms ease, box-shadow 200ms ease, border-color 200ms ease;
             position: relative;
         }
 
@@ -338,7 +338,7 @@
             border: 1px solid #E2E8F0;
         }
 
-        .menu-item:active { transform: scale(0.97); }
+        .menu-item:active { transform: scale(0.96); }
         .menu-item.in-cart {
             border-color: var(--gold);
             box-shadow: 0 0 16px var(--gold-glow);
@@ -444,7 +444,7 @@
             box-shadow: 0 2px 8px rgba(6, 107, 50, 0.3);
         }
 
-        .add-btn:active { transform: scale(0.9); }
+        .add-btn:active { transform: scale(0.96); }
 
         .qty-controls {
             display: none;
@@ -510,7 +510,8 @@
             justify-content: space-between;
             align-items: center;
             transform: translateY(100%);
-            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            will-change: transform;
+            transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
             z-index: 90;
             box-shadow: 0 -4px 20px rgba(0,0,0,0.5);
         }
@@ -547,7 +548,7 @@
         }
 
         .checkout-btn {
-            padding: 10px 22px;
+            padding: 10px 20px;
             background: linear-gradient(135deg, #0A8A42, #066B32);
             color: #FFFFFF;
             border: none;
@@ -555,6 +556,10 @@
             font-size: 14px;
             font-weight: 800;
             cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
             box-shadow: 0 4px 15px var(--gold-glow);
         }
 
@@ -564,19 +569,40 @@
             box-shadow: 0 4px 15px rgba(0, 0, 0, 0.16);
         }
 
-        /* ── MODAL ── */
+        .cart-btn-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 21px;
+            height: 21px;
+            padding: 0 6px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.22);
+            color: #FFFFFF;
+            font-size: 11.5px;
+            font-weight: 800;
+            line-height: 1;
+        }
+
+        body.light-theme .cart-btn-badge {
+            background: #E8F5EE;
+            color: #066B32;
+        }
+
+        /* ── MODAL / BOTTOM SHEET ── */
         .modal-overlay {
             position: fixed;
             top: 0;
             left: 0;
             right: 0;
             bottom: 0;
-            background: rgba(0,0,0,0.75);
+            background: rgba(0,0,0,0.72);
             backdrop-filter: blur(8px);
             z-index: 1000;
             opacity: 0;
             visibility: hidden;
-            transition: opacity 0.25s ease, visibility 0.25s ease;
+            pointer-events: none;
+            transition: opacity 220ms ease, visibility 0s linear 240ms;
             display: flex;
             flex-direction: column;
             justify-content: flex-end;
@@ -584,6 +610,8 @@
         .modal-overlay.active {
             opacity: 1;
             visibility: visible;
+            pointer-events: auto;
+            transition: opacity 200ms ease, visibility 0s linear 0s;
         }
 
         .cart-layer {
@@ -605,8 +633,10 @@
             padding: 20px 20px 32px;
             max-height: 88vh;
             overflow-y: auto;
+            overscroll-behavior: contain;
             transform: translateY(100%);
-            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            will-change: transform;
+            transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
         }
 
         body.light-theme .modal-content {
@@ -870,7 +900,7 @@
             box-shadow: 0 2px 8px rgba(6, 107, 50, 0.28);
         }
         .btn-apply-promo:active {
-            transform: scale(0.95);
+            transform: scale(0.96);
         }
         .btn-primary {
             background: linear-gradient(135deg, #0A8A42, #066B32);
@@ -1238,7 +1268,7 @@
         }
 
         .portion-qty-btn:active {
-            transform: scale(0.92);
+            transform: scale(0.96);
         }
 
         .portion-qty-val {
@@ -1278,7 +1308,7 @@
         }
 
         .portion-add-cta:active {
-            transform: scale(0.98);
+            transform: scale(0.96);
         }
 
         .portion-add-cta:disabled {
@@ -1352,6 +1382,51 @@
                 padding: 10px 10px;
             }
         }
+
+        /* ── COMPACT MICRO-ANIMATIONS (120–240ms) ── */
+        button,
+        .tab,
+        .pay-opt,
+        .card-box,
+        .portion-option-row {
+            transition: transform 120ms ease, background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, color 180ms ease, opacity 180ms ease;
+        }
+
+        button:not(:disabled):active,
+        .tab:active,
+        .tab.active:active,
+        .menu-item:active,
+        .pay-opt:active,
+        .card-box:active,
+        .portion-option-row:not(:disabled):active {
+            transform: scale(0.96);
+        }
+
+        #cart-count,
+        .qty-val,
+        .portion-qty-val,
+        .cart-mini-qty {
+            display: inline-block;
+        }
+
+        @keyframes cartPop {
+            0%   { transform: scale(1); }
+            45%  { transform: scale(1.15); }
+            100% { transform: scale(1); }
+        }
+
+        .pop-anim {
+            animation: cartPop 220ms cubic-bezier(0.22, 1, 0.36, 1);
+            will-change: transform;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
     </style>
 </head>
 <body>
@@ -1398,7 +1473,7 @@
             <span class="cart-count"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: middle; margin-right: 4px;"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg> <span id="cart-count">0</span> <span id="cart-count-lbl">ta mahsulot</span></span>
             <span class="cart-total"><span id="cart-total">0</span> <span class="currency-unit">so'm</span></span>
         </div>
-        <button class="checkout-btn" id="btn-open-cart" onclick="openModal()">Savat →</button>
+        <button class="checkout-btn" id="btn-open-cart" onclick="openModal()"><span id="btn-open-cart-label">Savat →</span><span class="cart-btn-badge" id="cart-btn-badge">0</span></button>
     </div>
 
     <!-- Success Screen Overlay -->
@@ -1445,7 +1520,7 @@
     </div>
 
     <!-- Cart / Checkout Modal -->
-    <div class="modal-overlay cart-layer" id="cart-modal">
+    <div class="modal-overlay cart-layer" id="cart-modal" onclick="if(event.target===this) closeModal()">
         <div class="modal-content">
             <div class="modal-handle"></div>
             <div class="modal-header">
@@ -1516,7 +1591,7 @@
     </div>
 
     <!-- Phone Registration Modal (New Users) -->
-    <div class="modal-overlay phone-layer" id="phone-modal">
+    <div class="modal-overlay phone-layer" id="phone-modal" onclick="if(event.target===this) closePhoneModal()">
         <div class="modal-content" style="text-align: center; max-width: 440px; margin: 0 auto;">
             <div class="modal-handle"></div>
             <div style="width: 56px; height: 56px; margin: 4px auto 12px; border-radius: 50%; background: rgba(6, 107, 50, 0.12); color: var(--gold); display: flex; align-items: center; justify-content: center;">
@@ -1569,6 +1644,32 @@
                 tg.MainButton.hide();
             } catch(e) {}
         }
+
+        let _lastHapticTs = 0;
+        function triggerHapticLight() {
+            const now = Date.now();
+            if (now - _lastHapticTs < 40) return;
+            _lastHapticTs = now;
+            try {
+                window.Telegram?.WebApp?.HapticFeedback?.impactOccurred('light');
+            } catch (e) {}
+        }
+
+        function triggerPopAnim(el) {
+            if (!el) return;
+            el.classList.remove('pop-anim');
+            void el.offsetWidth;
+            el.classList.add('pop-anim');
+        }
+
+        document.addEventListener('pointerdown', (e) => {
+            const target = e.target && e.target.closest
+                ? e.target.closest('button:not(:disabled), .tab, .menu-item, .pay-opt, .card-box')
+                : null;
+            if (target) {
+                triggerHapticLight();
+            }
+        }, { passive: true });
 
         // ==========================================
         // MULTI-LANGUAGE DICTIONARY & HELPERS
@@ -2126,7 +2227,7 @@
             };
 
             setTxt('header-sub-text', t('header_sub'));
-            setTxt('btn-open-cart', t('cart_btn'));
+            setTxt('btn-open-cart-label', t('cart_btn'));
             setTxt('cart-count-lbl', t('cart_items'));
             setTxt('modal-cart-title', t('cart_title'));
             setTxt('lbl-payment-title', t('payment_title'));
@@ -2177,6 +2278,8 @@
         let activeCategoryId = null;
         let renderedDishGroups = {};
         let portionSheetState = { groupKey: null, selectedVariantId: null, qty: 1 };
+        let lastCartTotalCount = 0;
+        let lastUpdatedCartItemId = null;
 
         function escapeHtmlApp(str) {
             if (str === null || str === undefined) return '';
@@ -2416,16 +2519,18 @@
             return group.variants.reduce((sum, v) => sum + (cart[v.id] ? cart[v.id].qty : 0), 0);
         }
 
-        function refreshGroupedCardsUI() {
+        function refreshGroupedCardsUI(changedItemId = null) {
             const cards = Array.from(document.querySelectorAll('.menu-item[data-group-key]'));
             Object.values(renderedDishGroups).forEach(group => {
                 if (!group.isGrouped) return;
                 const cardEl = cards.find(el => el.dataset.groupKey === group.groupKey);
                 if (!cardEl) return;
                 const totalQty = getGroupCartQty(group);
+                const matchesChanged = changedItemId !== null && group.variants.some(v => v.id === changedItemId);
                 cardEl.classList.toggle('in-cart', totalQty > 0);
-                const badgeEl = cardEl.querySelector('.group-cart-badge');
+                let badgeEl = cardEl.querySelector('.group-cart-badge');
                 if (totalQty > 0) {
+                    const prevText = badgeEl ? badgeEl.textContent : '';
                     if (badgeEl) {
                         badgeEl.textContent = String(totalQty);
                     } else {
@@ -2435,7 +2540,11 @@
                             span.className = 'group-cart-badge';
                             span.textContent = String(totalQty);
                             imgBox.appendChild(span);
+                            badgeEl = span;
                         }
+                    }
+                    if (badgeEl && (matchesChanged || prevText !== String(totalQty))) {
+                        triggerPopAnim(badgeEl);
                     }
                 } else if (badgeEl) {
                     badgeEl.remove();
@@ -2461,9 +2570,7 @@
 
             const modal = document.getElementById('portion-modal');
             if (modal) modal.classList.add('active');
-            if (tg && tg.HapticFeedback) {
-                try { tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
-            }
+            triggerHapticLight();
         }
 
         function closePortionSheet() {
@@ -2478,17 +2585,14 @@
             if (!found || !found.is_available) return;
             portionSheetState.selectedVariantId = variantId;
             renderPortionSheetBody();
-            if (tg && tg.HapticFeedback) {
-                try { tg.HapticFeedback.selectionChanged(); } catch (e) {}
-            }
+            triggerHapticLight();
         }
 
         function changePortionSheetQty(delta) {
             portionSheetState.qty = Math.max(1, (portionSheetState.qty || 1) + delta);
             renderPortionSheetFooter();
-            if (tg && tg.HapticFeedback) {
-                try { tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
-            }
+            triggerPopAnim(document.getElementById('portion-sheet-qty'));
+            triggerHapticLight();
         }
 
         function renderPortionSheetBody() {
@@ -2582,17 +2686,19 @@
                 cart[realDish.id].qty += addQty;
             }
 
+            lastUpdatedCartItemId = realDish.id;
             closePortionSheet();
-            refreshGroupedCardsUI();
-            updateCart();
-
-            if (tg && tg.HapticFeedback) {
-                try { tg.HapticFeedback.impactOccurred('medium'); } catch (e) {}
-            }
+            refreshGroupedCardsUI(realDish.id);
+            updateCart(true);
+            triggerHapticLight();
         }
 
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') closePortionSheet();
+            if (e.key === 'Escape') {
+                closePortionSheet();
+                closeModal();
+                closePhoneModal();
+            }
         });
 
         function applyPromotions(menu, promotions) {
@@ -3218,20 +3324,26 @@
         function add(id) {
             const item = allItems.find(i => i.id === id);
             if (!item || item.is_available === false) return;
-            if (!cart[id]) {
+            const isFirstAdd = !cart[id];
+            if (isFirstAdd) {
                 cart[id] = { item: item, qty: 1 };
                 const itemEl = document.getElementById(`item-${id}`);
-                if (itemEl) itemEl.classList.add('in-cart');
+                if (itemEl) {
+                    itemEl.classList.add('in-cart');
+                    triggerPopAnim(itemEl.querySelector('.qty-controls'));
+                }
             } else {
                 cart[id].qty++;
             }
             const qtyEl = document.getElementById(`qty-${id}`);
-            if (qtyEl) qtyEl.innerText = cart[id].qty;
-            refreshGroupedCardsUI();
-            updateCart();
-            if (tg && tg.HapticFeedback) {
-                try { tg.HapticFeedback.impactOccurred('light'); } catch(e) {}
+            if (qtyEl) {
+                qtyEl.innerText = cart[id].qty;
+                triggerPopAnim(qtyEl);
             }
+            lastUpdatedCartItemId = id;
+            refreshGroupedCardsUI(id);
+            updateCart(true);
+            triggerHapticLight();
         }
 
         function minus(id) {
@@ -3243,17 +3355,19 @@
                     if (itemEl) itemEl.classList.remove('in-cart');
                 } else {
                     const qtyEl = document.getElementById(`qty-${id}`);
-                    if (qtyEl) qtyEl.innerText = cart[id].qty;
+                    if (qtyEl) {
+                        qtyEl.innerText = cart[id].qty;
+                        triggerPopAnim(qtyEl);
+                    }
                 }
-                refreshGroupedCardsUI();
-                updateCart();
-                if (tg && tg.HapticFeedback) {
-                    try { tg.HapticFeedback.impactOccurred('light'); } catch(e) {}
-                }
+                lastUpdatedCartItemId = id;
+                refreshGroupedCardsUI(id);
+                updateCart(true);
+                triggerHapticLight();
             }
         }
 
-        function updateCart() {
+        function updateCart(animate = false) {
             let total = 0;
             let count = 0;
             for (let id in cart) {
@@ -3298,6 +3412,15 @@
             const countEl = document.getElementById('cart-count');
             if (countEl) countEl.innerText = count;
 
+            const btnBadgeEl = document.getElementById('cart-btn-badge');
+            if (btnBadgeEl) btnBadgeEl.innerText = count;
+
+            if (animate && count !== lastCartTotalCount && count > 0) {
+                triggerPopAnim(countEl);
+                triggerPopAnim(btnBadgeEl);
+            }
+            lastCartTotalCount = count;
+
             const totalEl = document.getElementById('cart-total');
             if (totalEl) totalEl.innerText = total.toLocaleString();
 
@@ -3318,7 +3441,12 @@
             const cartModal = document.getElementById('cart-modal');
             if (cartModal && cartModal.classList.contains('active')) {
                 renderModalCartList();
+                if (animate && lastUpdatedCartItemId !== null) {
+                    const modalQtyEl = cartModal.querySelector(`.cart-mini-qty[data-item-id="${lastUpdatedCartItemId}"]`);
+                    triggerPopAnim(modalQtyEl);
+                }
             }
+            lastUpdatedCartItemId = null;
         }
 
         async function applyPromoCode() {
@@ -3404,7 +3532,7 @@
                         <div class="cart-list-item-name">${trName}</div>
                         <div class="cart-item-controls">
                             <button type="button" class="cart-mini-btn" onclick="minus(${safeId})" aria-label="Kamaytirish">−</button>
-                            <span class="cart-mini-qty">${c.qty}</span>
+                            <span class="cart-mini-qty" data-item-id="${safeId}">${c.qty}</span>
                             <button type="button" class="cart-mini-btn" onclick="add(${safeId})" aria-label="Ko'paytirish">+</button>
                         </div>
                         <div class="cart-list-item-price">${formatCompactPrice(c.item.price * c.qty)} ${escapeHtmlApp(curr)}</div>

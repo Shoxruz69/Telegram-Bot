@@ -8,8 +8,7 @@
   <link rel="icon" href="/static/cafe_logo.png?v=20261205d" type="image/png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link
-    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
     rel="stylesheet">
   <style>
     :root {
@@ -176,10 +175,27 @@
     }
 
     @keyframes pinShake {
-      10%, 90% { transform: translateX(-3px); }
-      20%, 80% { transform: translateX(6px); }
-      30%, 50%, 70% { transform: translateX(-9px); }
-      40%, 60% { transform: translateX(9px); }
+
+      10%,
+      90% {
+        transform: translateX(-3px);
+      }
+
+      20%,
+      80% {
+        transform: translateX(6px);
+      }
+
+      30%,
+      50%,
+      70% {
+        transform: translateX(-9px);
+      }
+
+      40%,
+      60% {
+        transform: translateX(9px);
+      }
     }
 
     .pin-dots-wrap.checking .pin-dot.filled {
@@ -187,8 +203,15 @@
     }
 
     @keyframes pinPulse {
-      from { opacity: 0.55; transform: scale(1.0); }
-      to { opacity: 1; transform: scale(1.24); }
+      from {
+        opacity: 0.55;
+        transform: scale(1.0);
+      }
+
+      to {
+        opacity: 1;
+        transform: scale(1.24);
+      }
     }
 
     /* Smartphone 3x4 Circular Keypad */
@@ -321,7 +344,8 @@
   <div class="pin-shell">
     <div class="pin-header">
       <div class="pin-logo-ring">
-        <img src="/static/cafe_logo.png?v=20261205d" alt="City Milliy Taomlar" class="pin-logo-img" onerror="this.style.display='none'">
+        <img src="/static/cafe_logo.png?v=20261205d" alt="City Milliy Taomlar" class="pin-logo-img"
+          onerror="this.style.display='none'">
       </div>
       <h1 class="pin-brand-title">City Milliy Taomlar</h1>
       <p class="pin-subtitle" id="pin-status">4 xonali PIN-kodni kiriting</p>
@@ -381,8 +405,10 @@
         <span class="key-num">0</span>
         <span class="key-letters">+</span>
       </button>
-      <button type="button" class="key-btn key-action disabled" id="btn-backspace" onclick="deleteDigit()" title="O'chirish" aria-label="O'chirish">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <button type="button" class="key-btn key-action disabled" id="btn-backspace" onclick="deleteDigit()"
+        title="O'chirish" aria-label="O'chirish">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"></path>
           <line x1="18" y1="9" x2="12" y2="15"></line>
           <line x1="12" y1="9" x2="18" y2="15"></line>
@@ -396,6 +422,10 @@
   </div>
 
   <script>
+    try {
+      sessionStorage.removeItem('admin_pin_ok');
+    } catch (e) {}
+
     const PIN_LENGTH = 4;
     let currentPin = '';
     let isSubmitting = false;
@@ -491,6 +521,9 @@
         const data = await res.json();
 
         if (data.success && data.redirect) {
+          try {
+            sessionStorage.setItem('admin_pin_ok', '1');
+          } catch (e) {}
           dotsWrap.classList.remove('checking');
           updateDots('success');
           setStatus('Xush kelibsiz!', 'success');
