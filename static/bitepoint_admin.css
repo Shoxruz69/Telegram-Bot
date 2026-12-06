@@ -2355,6 +2355,218 @@ body.light-theme .pos-dish-qty-bar.empty {
   border: 1px solid rgba(239, 68, 68, 0.35);
 }
 
+/* POS Multi-Portion Grouped Card (1-Click Portion Quick-Add Buttons) */
+.pos-dish-card.pos-grouped-card {
+  cursor: default;
+}
+
+.pos-dish-card.pos-grouped-card:active:not(.unavailable) {
+  transform: none;
+}
+
+.pos-dish-img-box {
+  position: relative;
+  width: 100%;
+}
+
+.pos-dish-cat-pill {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  background: rgba(9, 16, 12, 0.78);
+  backdrop-filter: blur(4px);
+  color: #86EFAC;
+  border: 1px solid rgba(22, 163, 74, 0.35);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  max-width: calc(100% - 62px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.light-theme .pos-dish-cat-pill {
+  background: rgba(255, 255, 255, 0.94);
+  color: #066B32;
+  border-color: #CBE3D5;
+  box-shadow: 0 2px 6px rgba(6, 107, 50, 0.14);
+}
+
+.pos-group-total-badge {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  background: #066B32;
+  color: #FFFFFF;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  box-shadow: 0 2px 8px rgba(6, 107, 50, 0.4);
+}
+
+.pos-grouped-header {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pos-grouped-title {
+  min-height: 0 !important;
+  -webkit-line-clamp: 1 !important;
+}
+
+.pos-grouped-meta {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pos-variant-btn-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.pos-variant-btn {
+  position: relative;
+  width: 100%;
+  min-height: 32px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  border: 1.5px solid var(--border-gold);
+  background: rgba(22, 163, 74, 0.08);
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+body.light-theme .pos-variant-btn {
+  background: #F3F8F5;
+  border-color: #CBE3D5;
+  color: #0F2318;
+}
+
+.pos-variant-btn:hover:not(:disabled) {
+  background: #E8F5EE;
+  border-color: #066B32;
+  color: #066B32;
+  transform: translateY(-1px);
+  box-shadow: 0 3px 10px rgba(6, 107, 50, 0.14);
+}
+
+body:not(.light-theme) .pos-variant-btn:hover:not(:disabled) {
+  background: rgba(22, 163, 74, 0.22);
+  border-color: #16A34A;
+  color: #FFFFFF;
+}
+
+.pos-variant-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.pos-variant-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2.5px rgba(6, 107, 50, 0.35);
+}
+
+.pos-variant-btn.in-cart {
+  background: linear-gradient(135deg, #0A8A42, #066B32);
+  border-color: #066B32;
+  color: #FFFFFF;
+  box-shadow: 0 3px 10px rgba(6, 107, 50, 0.26);
+}
+
+.pos-variant-btn.in-cart:hover:not(:disabled) {
+  background: linear-gradient(135deg, #0E9F4D, #077A3A);
+  border-color: #066B32;
+  color: #FFFFFF;
+}
+
+.pos-variant-btn.is-disabled,
+.pos-variant-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+  border-style: dashed;
+  border-color: rgba(239, 68, 68, 0.45);
+  background: rgba(239, 68, 68, 0.06);
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.pos-variant-btn-text {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 5px;
+  line-height: 1.15;
+}
+
+.pos-variant-label {
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.pos-variant-sep {
+  opacity: 0.55;
+  font-weight: 700;
+}
+
+.pos-variant-price {
+  font-weight: 800;
+  margin-left: auto;
+  white-space: nowrap;
+  color: var(--gold-primary);
+}
+
+body.light-theme .pos-variant-price {
+  color: #066B32;
+}
+
+.pos-variant-btn.in-cart .pos-variant-price,
+.pos-variant-btn.in-cart .pos-variant-sep {
+  color: #FFFFFF;
+  opacity: 0.96;
+}
+
+.pos-variant-btn:disabled .pos-variant-price {
+  color: inherit;
+}
+
+.pos-variant-qty-badge {
+  position: absolute;
+  top: -7px;
+  right: -6px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: #066B32;
+  border: 2px solid #066B32;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+}
+
 .pos-stepper {
   display: flex;
   align-items: center;

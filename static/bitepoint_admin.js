@@ -3440,6 +3440,221 @@ function handlePosSearch(val) {
   renderPosMenuGrid();
 }
 
+function formatCompactNumber(amount) {
+  const n = Number(amount || 0);
+  if (!Number.isFinite(n)) return '0';
+  return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+}
+
+function parsePortionFromName(rawName) {
+  const name = String(rawName || '').trim();
+  if (!name) return { base: '', portion: '', shortLabel: '', kind: 'none' };
+
+  // 1. Parenthetical portion/size at end: (0.5 porsiya), (1 porsiya), (1.5 porsiya), (0.7), (katta), (Full), etc.
+  const parenMatch = name.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+  if (parenMatch) {
+    const base = parenMatch[1].trim();
+    const inner = parenMatch[2].trim();
+
+    const numPor = inner.match(/^(\d+(?:[.,]\d+)?)\s*(?:porsiya|порции|порция|portions?|p|п)?$/i);
+    if (numPor && base) {
+      const num = numPor[1].replace(',', '.');
+      return { base, portion: inner, shortLabel: num, kind: 'portion', numVal: parseFloat(num) };
+    }
+
+    const volParen = inner.match(/^(\d+(?:[.,]\d+)?)\s*(l|л|ml|мл|litr|литр)$/i);
+    if (volParen && base) {
+      const num = volParen[1].replace(',', '.');
+      const unitRaw = volParen[2];
+      const isMl = unitRaw.toLowerCase().startsWith('m') || unitRaw.toLowerCase().startsWith('м');
+      const unit = isMl ? (unitRaw.toLowerCase().startsWith('м') ? 'мл' : 'ml') : (unitRaw.toLowerCase() === 'л' ? 'л' : 'L');
+      const label = `${num}${unit}`;
+      return { base, portion: label, shortLabel: label, kind: 'volume', numVal: parseFloat(num) };
+    }
+
+    const sizeWord = inner.match(/^(katta|kichik|oddiy|standart|o['ʻ`’]?rta|full|large|small|medium|regular|mini|большой|большая|маленький|маленькая|средний|обычный|полная)$/i);
+    if (sizeWord && base) {
+      const cap = inner.charAt(0).toUpperCase() + inner.slice(1).toLowerCase();
+      return { base, portion: cap, shortLabel: cap, kind: 'size' };
+    }
+  }
+
+  // 2. Trailing volume: 0.5L, 1L, 1.5L, 0.5л, 1л, 1.5л, 500ml
+  const volTrail = name.match(/^(.*?)\s+(\d+(?:[.,]\d+)?)\s*(l|л|ml|мл)\s*$/i);
+  if (volTrail && volTrail[1].trim()) {
+    const base = volTrail[1].trim();
+    const num = volTrail[2].replace(',', '.');
+    const unitRaw = volTrail[3];
+    const isMl = unitRaw.toLowerCase().startsWith('m') || unitRaw.toLowerCase().startsWith('м');
+    const unit = isMl ? (unitRaw.toLowerCase().startsWith('м') ? 'мл' : 'ml') : (unitRaw.toLowerCase() === 'л' ? 'л' : 'L');
+    const label = `${num}${unit}`;
+    return { base, portion: label, shortLabel: label, kind: 'volume', numVal: parseFloat(num) };
+  }
+
+  // 3. Trailing container/size word: stakan, kichik, katta, glass, mini, стакан
+  const wordTrail = name.match(/^(.*?)\s+(stakan|стакан|glass|kichik|katta|mini|большой|маленький)\s*$/i);
+  if (wordTrail && wordTrail[1].trim()) {
+    const base = wordTrail[1].trim();
+    const w = wordTrail[2].trim();
+    const cap = w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+    return { base, portion: cap, shortLabel: cap, kind: 'size' };
+  }
+
+  // 4. Leading size word (e.g. "Мини кулча", "Mini Kulcha")
+  const leadWord = name.match(/^(мини|mini)\s+(.+)$/i);
+  if (leadWord && leadWord[2].trim()) {
+    const base = leadWord[2].trim();
+    const w = leadWord[1].trim();
+    const cap = w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+    return { base: base.charAt(0).toUpperCase() + base.slice(1), portion: cap, shortLabel: cap, kind: 'size' };
+  }
+
+  return { base: name, portion: '', shortLabel: '', kind: 'none' };
+}
+
+function getPortionRegularLabel(lang) {
+  if (lang === 'ru') return 'Обычный';
+  if (lang === 'en') return 'Regular';
+  return 'Oddiy';
+}
+
+function formatParsedPortionLabel(parsed, lang) {
+  if (parsed.kind === 'portion') {
+    const num = parsed.shortLabel;
+    if (lang === 'ru') return `${num} порц.`;
+    if (lang === 'en') return `${num} por.`;
+    return `${num} porsiya`;
+  }
+  return parsed.portion || getPortionRegularLabel(lang);
+}
+
+function groupDishesByPortion(dishes) {
+  const list = Array.isArray(dishes) ? dishes : [];
+  const lang = state.lang || 'uz';
+
+  const parsedCanon = list.map(d => ({
+    dish: d,
+    canon: parsePortionFromName(d.name || '')
+  }));
+
+  const explicitBasesByCat = new Map();
+  parsedCanon.forEach(({ dish, canon }) => {
+    if (canon.kind !== 'none') {
+      const catKey = String(dish.category_id || 0);
+      if (!explicitBasesByCat.has(catKey)) explicitBasesByCat.set(catKey, new Set());
+      explicitBasesByCat.get(catKey).add(canon.base.toLowerCase());
+    }
+  });
+
+  const groupsMap = new Map();
+  const orderedKeys = [];
+
+  parsedCanon.forEach(({ dish, canon }) => {
+    const catKey = String(dish.category_id || 0);
+    const explicitBases = explicitBasesByCat.get(catKey);
+    let baseKey = canon.base.toLowerCase();
+
+    if (canon.kind === 'none' && explicitBases) {
+      const withoutNon = baseKey.replace(/\s+non$/i, '').trim();
+      if (withoutNon !== baseKey && explicitBases.has(withoutNon)) {
+        baseKey = withoutNon;
+      }
+    }
+
+    const groupKey = `${catKey}::${baseKey}`;
+    if (!groupsMap.has(groupKey)) {
+      groupsMap.set(groupKey, []);
+      orderedKeys.push(groupKey);
+    }
+    groupsMap.get(groupKey).push({ dish, canon });
+  });
+
+  return orderedKeys.map(groupKey => {
+    const entries = groupsMap.get(groupKey);
+    if (entries.length === 1) {
+      const only = entries[0].dish;
+      return {
+        groupKey,
+        isGrouped: false,
+        category_id: only.category_id,
+        baseName: getDishName(only),
+        description: getDishDesc(only),
+        image_url: only.image_url,
+        minPrice: Number(only.price || 0),
+        hasAvailable: only.is_available !== false,
+        variants: [{
+          id: only.id,
+          label: '',
+          shortLabel: '',
+          price: Number(only.price || 0),
+          is_available: only.is_available !== false,
+          originalDish: only
+        }]
+      };
+    }
+
+    const variants = entries.map(({ dish, canon }) => {
+      const locName = getDishName(dish);
+      const locParsed = parsePortionFromName(locName);
+      let label, shortLabel;
+      if (locParsed.kind !== 'none') {
+        label = formatParsedPortionLabel(locParsed, lang);
+        shortLabel = locParsed.shortLabel;
+      } else if (canon.kind !== 'none') {
+        label = formatParsedPortionLabel(canon, lang);
+        shortLabel = canon.shortLabel;
+      } else {
+        label = getPortionRegularLabel(lang);
+        shortLabel = getPortionRegularLabel(lang);
+      }
+      return {
+        id: dish.id,
+        label,
+        shortLabel,
+        price: Number(dish.price || 0),
+        is_available: dish.is_available !== false,
+        originalDish: dish,
+        _locBase: locParsed.base
+      };
+    }).sort((a, b) => a.price - b.price || a.id - b.id);
+
+    const hasDecimalShort = variants.some(v => /^\d+\.\d+$/.test(v.shortLabel));
+    if (hasDecimalShort) {
+      variants.forEach(v => {
+        if (/^\d+$/.test(v.shortLabel)) {
+          v.shortLabel = `${v.shortLabel}.0`;
+        }
+      });
+    }
+
+    const withLocSuffix = variants.find(v => {
+      const lp = parsePortionFromName(getDishName(v.originalDish));
+      return lp.kind !== 'none' && lp.base;
+    });
+    const baseName = withLocSuffix
+      ? withLocSuffix._locBase
+      : (variants[0]._locBase || entries[0].canon.base);
+
+    variants.forEach(v => delete v._locBase);
+
+    const primaryDish = variants.find(v => v.is_available)?.originalDish || variants[0].originalDish;
+    const minPrice = Math.min(...variants.map(v => v.price));
+    const hasAvailable = variants.some(v => v.is_available);
+
+    return {
+      groupKey,
+      isGrouped: true,
+      category_id: primaryDish.category_id,
+      baseName,
+      description: getDishDesc(primaryDish),
+      image_url: primaryDish.image_url,
+      minPrice,
+      hasAvailable,
+      variants
+    };
+  });
+}
+
 function renderPosMenuGrid() {
   const container = document.getElementById('pos-menu-grid');
   if (!container) return;
@@ -3448,15 +3663,28 @@ function renderPosMenuGrid() {
   if (state.posSelectedCat) {
     items = items.filter(i => i.category_id === state.posSelectedCat);
   }
+
+  let groups = groupDishesByPortion(items);
+
   if (state.posSearch) {
-    items = items.filter(i => {
-      const name = (getDishName(i) || '').toLowerCase();
-      const desc = (getDishDesc(i) || '').toLowerCase();
-      return name.includes(state.posSearch) || desc.includes(state.posSearch);
+    const q = state.posSearch;
+    groups = groups.filter(group => {
+      const cat = (state.categories || []).find(c => c.id === group.category_id);
+      const catName = cat ? getCategoryName(cat).toLowerCase() : '';
+      if ((group.baseName || '').toLowerCase().includes(q)) return true;
+      if ((group.description || '').toLowerCase().includes(q)) return true;
+      if (catName.includes(q)) return true;
+      return group.variants.some(v => {
+        const d = v.originalDish;
+        return (getDishName(d) || '').toLowerCase().includes(q)
+          || (d.name || '').toLowerCase().includes(q)
+          || (v.label || '').toLowerCase().includes(q)
+          || (v.shortLabel || '').toLowerCase().includes(q);
+      });
     });
   }
 
-  if (items.length === 0) {
+  if (groups.length === 0) {
     container.innerHTML = `
       <div style="grid-column: 1 / -1; text-align: center; padding: 40px; color: var(--text-muted);">
         <p>Hech qanday taom topilmadi.</p>
@@ -3465,39 +3693,103 @@ function renderPosMenuGrid() {
     return;
   }
 
-  container.innerHTML = items.map(dish => {
-    const dName = escapeHtml(getDishName(dish));
-    const inCart = state.posCart[dish.id];
-    const qty = inCart ? inCart.qty : 0;
-    const imgUrl = safeUrl(dish.image_url, '/static/uploads/menu/osh.jpg');
-    const isAvail = dish.is_available !== false;
-    const safeDishId = Number(dish.id);
-    const cardClass = `pos-dish-card${qty > 0 ? ' in-cart' : ''}${!isAvail ? ' unavailable' : ''}`;
-    const cardClick = isAvail ? `posAddToCart(${safeDishId})` : `showToast('Bu taom hozirda tugagan!', 'warning')`;
+  container.innerHTML = groups.map(group => {
+    const cat = (state.categories || []).find(c => c.id === group.category_id);
+    const catLabel = escapeHtml(cat ? getCategoryName(cat) : '');
+
+    // Single-variant standalone dish (keeps existing 1-tap full-card UX)
+    if (!group.isGrouped) {
+      const dish = group.variants[0].originalDish;
+      const dName = escapeHtml(getDishName(dish));
+      const inCart = state.posCart[dish.id];
+      const qty = inCart ? inCart.qty : 0;
+      const imgUrl = safeUrl(dish.image_url, '/static/uploads/menu/osh.jpg');
+      const isAvail = dish.is_available !== false;
+      const safeDishId = Number(dish.id);
+      const cardClass = `pos-dish-card${qty > 0 ? ' in-cart' : ''}${!isAvail ? ' unavailable' : ''}`;
+      const cardClick = isAvail ? `posAddToCart(${safeDishId})` : `showToast('Bu taom hozirda tugagan!', 'warning')`;
+
+      return `
+        <div class="${cardClass}" id="pos-card-${safeDishId}" onclick="${cardClick}">
+          <img src="${imgUrl}" class="pos-dish-img" alt="${dName}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/static/uploads/menu/toshkent_osh.jpg?v=20261206'" style="${!isAvail ? 'filter: grayscale(40%); opacity: 0.82;' : ''}">
+          ${!isAvail ? `<span class="pos-dish-soldout-tag">Tugagan</span>` : ''}
+          <div class="pos-dish-body">
+            <div>
+              <div class="pos-dish-title" title="${dName}" style="${!isAvail ? 'color: var(--text-muted);' : ''}">${dName}</div>
+              <div class="pos-dish-price">${escapeHtml(formatPrice(dish.price))}</div>
+            </div>
+            <div class="pos-dish-footer">
+              ${!isAvail ? `
+                <div class="pos-dish-qty-bar unavailable">Tugagan</div>
+              ` : qty > 0 ? `
+                <div class="pos-dish-qty-bar active">
+                  <button type="button" class="pos-qty-dec-btn" onclick="event.stopPropagation(); posRemoveFromCart(${safeDishId})" title="Kamaytirish">−</button>
+                  <span class="pos-qty-count">${qty} ta</span>
+                  <span class="pos-qty-spacer"></span>
+                </div>
+              ` : `
+                <div class="pos-dish-qty-bar empty">
+                  <span class="pos-qty-zero">0 ta</span>
+                </div>
+              `}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // Multi-portion grouped POS card (Variant 2: 1-click quick add buttons per portion)
+    const safeTitle = escapeHtml(group.baseName);
+    const imgUrl = safeUrl(group.image_url, '/static/uploads/menu/osh.jpg');
+    const totalGroupQty = group.variants.reduce((sum, v) => {
+      const entry = state.posCart[v.id];
+      return sum + (entry ? entry.qty : 0);
+    }, 0);
+    const allUnavailable = !group.hasAvailable;
+    const cardClass = `pos-dish-card pos-grouped-card${totalGroupQty > 0 ? ' in-cart' : ''}${allUnavailable ? ' unavailable' : ''}`;
+
+    const variantBtnsHtml = group.variants.map(v => {
+      const safeVarId = Number(v.id);
+      const entry = state.posCart[safeVarId];
+      const vQty = entry ? entry.qty : 0;
+      const vAvail = v.is_available !== false;
+      const vShort = escapeHtml(v.shortLabel || v.label);
+      const vPriceStr = formatCompactNumber(v.price);
+      const vTitle = escapeHtml(`${group.baseName} (${v.label}) — ${formatPrice(v.price)}`);
+      const btnCls = `pos-variant-btn${vQty > 0 ? ' in-cart' : ''}${!vAvail ? ' is-disabled' : ''}`;
+
+      return `
+        <button
+          type="button"
+          class="${btnCls}"
+          id="pos-var-btn-${safeVarId}"
+          ${!vAvail ? 'disabled' : `onclick="posAddToCart(${safeVarId})"`}
+          title="${vAvail ? vTitle : `${vTitle} (Tugagan)`}"
+        >
+          <span class="pos-variant-btn-text">
+            <span class="pos-variant-label">${vShort}</span>
+            <span class="pos-variant-sep">•</span>
+            <span class="pos-variant-price">${vPriceStr}</span>
+          </span>
+          ${vQty > 0 ? `<span class="pos-variant-qty-badge" aria-label="${vQty} ta">${vQty}</span>` : ''}
+        </button>
+      `;
+    }).join('');
 
     return `
-      <div class="${cardClass}" id="pos-card-${safeDishId}" onclick="${cardClick}">
-        <img src="${imgUrl}" class="pos-dish-img" alt="${dName}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/static/uploads/menu/toshkent_osh.jpg?v=20261206'" style="${!isAvail ? 'filter: grayscale(40%); opacity: 0.82;' : ''}">
-        ${!isAvail ? `<span class="pos-dish-soldout-tag">Tugagan</span>` : ''}
+      <div class="${cardClass}" data-group-key="${escapeHtml(group.groupKey)}">
+        <div class="pos-dish-img-box">
+          <img src="${imgUrl}" class="pos-dish-img" alt="${safeTitle}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/static/uploads/menu/toshkent_osh.jpg?v=20261206'" style="${allUnavailable ? 'filter: grayscale(40%); opacity: 0.82;' : ''}">
+          ${catLabel ? `<span class="pos-dish-cat-pill">${catLabel}</span>` : ''}
+          ${allUnavailable ? `<span class="pos-dish-soldout-tag">Tugagan</span>` : (totalGroupQty > 0 ? `<span class="pos-group-total-badge">${totalGroupQty} ta</span>` : '')}
+        </div>
         <div class="pos-dish-body">
-          <div>
-            <div class="pos-dish-title" title="${dName}" style="${!isAvail ? 'color: var(--text-muted);' : ''}">${dName}</div>
-            <div class="pos-dish-price">${escapeHtml(formatPrice(dish.price))}</div>
+          <div class="pos-grouped-header">
+            <div class="pos-dish-title pos-grouped-title" title="${safeTitle}" style="${allUnavailable ? 'color: var(--text-muted);' : ''}">${safeTitle}</div>
+            <div class="pos-grouped-meta">${catLabel ? `${catLabel} • ` : ''}${group.variants.length} xil</div>
           </div>
-          <div class="pos-dish-footer">
-            ${!isAvail ? `
-              <div class="pos-dish-qty-bar unavailable">Tugagan</div>
-            ` : qty > 0 ? `
-              <div class="pos-dish-qty-bar active">
-                <button type="button" class="pos-qty-dec-btn" onclick="event.stopPropagation(); posRemoveFromCart(${safeDishId})" title="Kamaytirish">−</button>
-                <span class="pos-qty-count">${qty} ta</span>
-                <span class="pos-qty-spacer"></span>
-              </div>
-            ` : `
-              <div class="pos-dish-qty-bar empty">
-                <span class="pos-qty-zero">0 ta</span>
-              </div>
-            `}
+          <div class="pos-variant-btn-list">
+            ${variantBtnsHtml}
           </div>
         </div>
       </div>
@@ -3508,6 +3800,10 @@ function renderPosMenuGrid() {
 function posAddToCart(dishKey) {
   const key = String(dishKey);
   if (state.posCart[key]) {
+    if (!state.posCart[key].isCustom && state.posCart[key].dish && state.posCart[key].dish.is_available === false) {
+      showToast("Bu taom hozirda tugagan!", "warning");
+      return;
+    }
     state.posCart[key].qty += 1;
     renderPosMenuGrid();
     updatePosCartUI();

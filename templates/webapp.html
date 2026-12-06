@@ -892,6 +892,466 @@
             cursor: pointer;
         }
         .final-checkout-btn:disabled { opacity: 0.6; }
+
+        /* ── MULTI-PORTION GROUPED CARD & BOTTOM SHEET (MINI APP) ── */
+        .menu-item.multi-portion-card {
+            cursor: pointer;
+        }
+
+        .portion-count-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 10.5px;
+            font-weight: 700;
+            color: #86EFAC;
+            background: rgba(22, 163, 74, 0.16);
+            border: 1px solid rgba(22, 163, 74, 0.3);
+            padding: 2px 7px;
+            border-radius: 999px;
+            margin-top: 4px;
+            width: fit-content;
+            max-width: 100%;
+        }
+
+        body.light-theme .portion-count-pill {
+            color: #066B32;
+            background: #E8F5EE;
+            border-color: #CBE3D5;
+        }
+
+        .group-cart-badge {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            min-width: 24px;
+            height: 24px;
+            padding: 0 7px;
+            border-radius: 999px;
+            background: linear-gradient(135deg, #0A8A42, #066B32);
+            color: #FFFFFF;
+            font-size: 11.5px;
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 3;
+            box-shadow: 0 3px 10px rgba(6, 107, 50, 0.4);
+            border: 2px solid #FFFFFF;
+        }
+
+        .item-price-from {
+            font-size: 12.5px;
+            font-weight: 800;
+            color: var(--gold);
+            line-height: 1.25;
+        }
+
+        body.light-theme .item-price-from {
+            color: #066B32;
+        }
+
+        .portion-choose-btn {
+            width: 30px;
+            height: 30px;
+            border-radius: var(--radius-full);
+            background: rgba(22, 163, 74, 0.18);
+            border: 1px solid var(--border-gold);
+            color: var(--gold-light);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        body.light-theme .portion-choose-btn {
+            background: #E8F5EE;
+            border-color: #B7DEC8;
+            color: #066B32;
+        }
+
+        .menu-item.in-cart .portion-choose-btn {
+            background: linear-gradient(135deg, #0A8A42, #066B32);
+            border-color: #066B32;
+            color: #FFFFFF;
+            box-shadow: 0 2px 8px rgba(6, 107, 50, 0.3);
+        }
+
+        /* Portion Bottom Sheet */
+        .portion-layer {
+            position: fixed;
+            inset: 0;
+            z-index: 1050;
+        }
+
+        .portion-sheet-content {
+            padding: 14px 18px 24px;
+            max-width: 520px;
+            width: 100%;
+            margin: 0 auto;
+        }
+
+        .portion-sheet-hero {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            margin-bottom: 14px;
+            padding-bottom: 14px;
+            border-bottom: 1px solid var(--border-subtle);
+        }
+
+        .portion-sheet-img {
+            width: 78px;
+            height: 78px;
+            border-radius: 14px;
+            object-fit: cover;
+            object-position: center;
+            flex-shrink: 0;
+            background: #F3F8F5;
+            border: 1px solid var(--border-gold);
+        }
+
+        .portion-sheet-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .portion-sheet-toprow {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .portion-sheet-title {
+            font-size: 17px;
+            font-weight: 800;
+            color: var(--text-light);
+            line-height: 1.25;
+        }
+
+        body.light-theme .portion-sheet-title {
+            color: #0F2318;
+        }
+
+        .portion-sheet-desc {
+            font-size: 12px;
+            color: var(--text-muted);
+            line-height: 1.4;
+            margin-top: 5px;
+        }
+
+        .portion-section-lbl {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-muted);
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .portion-options-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-bottom: 18px;
+        }
+
+        .portion-option-row {
+            width: 100%;
+            min-height: 50px;
+            padding: 11px 14px;
+            border-radius: 13px;
+            border: 1.5px solid var(--border-subtle);
+            background: var(--bg-input);
+            color: var(--text-light);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            cursor: pointer;
+            font-family: inherit;
+            text-align: left;
+            transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+        }
+
+        body.light-theme .portion-option-row {
+            background: #F3F8F5;
+            border-color: #DCECE2;
+            color: #0F2318;
+        }
+
+        .portion-option-row.selected {
+            border-color: #066B32;
+            background: rgba(22, 163, 74, 0.14);
+            box-shadow: 0 2px 10px rgba(6, 107, 50, 0.14);
+        }
+
+        body.light-theme .portion-option-row.selected {
+            background: #E8F5EE;
+            border-color: #066B32;
+        }
+
+        .portion-option-row.is-disabled,
+        .portion-option-row:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .portion-opt-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .portion-radio-circle {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            border: 2px solid var(--text-muted);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            transition: border-color 0.15s ease;
+        }
+
+        .portion-option-row.selected .portion-radio-circle {
+            border-color: #066B32;
+            background: #FFFFFF;
+        }
+
+        .portion-radio-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #066B32;
+            transform: scale(0);
+            transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .portion-option-row.selected .portion-radio-dot {
+            transform: scale(1);
+        }
+
+        .portion-opt-name {
+            font-size: 13.5px;
+            font-weight: 700;
+            color: var(--text-light);
+        }
+
+        body.light-theme .portion-opt-name {
+            color: #0F2318;
+        }
+
+        .portion-opt-incart-pill {
+            font-size: 10px;
+            font-weight: 700;
+            padding: 2px 6px;
+            border-radius: 999px;
+            background: #066B32;
+            color: #FFFFFF;
+            white-space: nowrap;
+        }
+
+        .portion-opt-soldout-pill {
+            font-size: 10px;
+            font-weight: 700;
+            padding: 2px 6px;
+            border-radius: 6px;
+            background: rgba(239, 68, 68, 0.14);
+            color: #EF4444;
+            white-space: nowrap;
+        }
+
+        .portion-opt-right {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            flex-shrink: 0;
+        }
+
+        .portion-opt-price {
+            font-size: 13.5px;
+            font-weight: 800;
+            color: var(--gold);
+            white-space: nowrap;
+        }
+
+        body.light-theme .portion-opt-price {
+            color: #066B32;
+        }
+
+        .portion-opt-oldprice {
+            font-size: 10.5px;
+            color: var(--text-muted);
+            text-decoration: line-through;
+        }
+
+        .portion-sheet-footer {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding-top: 4px;
+        }
+
+        .portion-qty-stepper {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            background: var(--bg-input);
+            border: 1.5px solid var(--border-gold);
+            border-radius: 14px;
+            padding: 4px;
+            flex-shrink: 0;
+        }
+
+        body.light-theme .portion-qty-stepper {
+            background: #F3F8F5;
+            border-color: #CBE3D5;
+        }
+
+        .portion-qty-btn {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            border: none;
+            background: var(--card-dark);
+            color: var(--text-light);
+            font-size: 18px;
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: transform 0.1s ease, background-color 0.15s ease;
+        }
+
+        body.light-theme .portion-qty-btn {
+            background: #FFFFFF;
+            color: #066B32;
+            box-shadow: 0 1px 4px rgba(6, 107, 50, 0.1);
+        }
+
+        .portion-qty-btn:active {
+            transform: scale(0.92);
+        }
+
+        .portion-qty-val {
+            min-width: 26px;
+            text-align: center;
+            font-size: 15px;
+            font-weight: 800;
+            color: var(--text-light);
+        }
+
+        body.light-theme .portion-qty-val {
+            color: #0F2318;
+        }
+
+        .portion-add-cta {
+            flex: 1;
+            min-width: 0;
+            min-height: 46px;
+            padding: 11px 14px;
+            border-radius: 14px;
+            border: none;
+            background: linear-gradient(135deg, #0A8A42, #066B32);
+            color: #FFFFFF;
+            font-family: inherit;
+            font-size: 13.5px;
+            font-weight: 800;
+            cursor: pointer;
+            box-shadow: 0 4px 16px rgba(6, 107, 50, 0.32);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            transition: transform 0.12s ease, opacity 0.15s ease;
+        }
+
+        .portion-add-cta:active {
+            transform: scale(0.98);
+        }
+
+        .portion-add-cta:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+
+        /* Compact Cart Item Stepper inside Cart Modal */
+        .cart-item-controls {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin: 0 8px;
+            background: var(--card-hover);
+            border: 1px solid var(--border-subtle);
+            border-radius: 999px;
+            padding: 2px 4px;
+            flex-shrink: 0;
+        }
+
+        body.light-theme .cart-item-controls {
+            background: #F3F8F5;
+            border-color: #CBE3D5;
+        }
+
+        .cart-mini-btn {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            border: none;
+            background: var(--card-dark);
+            color: var(--gold);
+            font-size: 13px;
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        body.light-theme .cart-mini-btn {
+            background: #FFFFFF;
+            color: #066B32;
+        }
+
+        .cart-mini-qty {
+            min-width: 16px;
+            text-align: center;
+            font-size: 12px;
+            font-weight: 800;
+            color: var(--text-light);
+        }
+
+        body.light-theme .cart-mini-qty {
+            color: #0F2318;
+        }
+
+        @media (max-width: 390px) {
+            .menu-list {
+                gap: 10px;
+                padding: 10px 12px 0;
+            }
+            .item-info {
+                padding: 10px;
+            }
+            .portion-sheet-content {
+                padding: 12px 14px 22px;
+            }
+            .portion-add-cta {
+                font-size: 12.5px;
+                padding: 10px 10px;
+            }
+        }
     </style>
 </head>
 <body>
@@ -947,6 +1407,41 @@
         <h2 id="success-title" style="font-family:'Poppins',sans-serif; font-weight:800; color:#066B32; font-size:24px; margin-bottom:8px;">Buyurtma qabul qilindi!</h2>
         <p id="success-sub" style="color:#52685B;font-size:13.5px;margin-bottom:10px;">Admin tasdiqlashini kutmoqda...</p>
         <p id="success-notify" style="color:#7D9486;font-size:12px;">Tasdiqlangach Telegramda xabar olasiz</p>
+    </div>
+
+    <!-- Portion / Variant Selection Bottom Sheet -->
+    <div class="modal-overlay portion-layer" id="portion-modal" role="dialog" aria-modal="true" aria-labelledby="portion-sheet-title" onclick="if(event.target===this) closePortionSheet()">
+        <div class="modal-content portion-sheet-content">
+            <div class="modal-handle"></div>
+            <div class="portion-sheet-hero">
+                <img id="portion-sheet-img" class="portion-sheet-img" src="/static/uploads/menu/toshkent_osh.jpg?v=20261206" alt="">
+                <div class="portion-sheet-info">
+                    <div class="portion-sheet-toprow">
+                        <h3 id="portion-sheet-title" class="portion-sheet-title"></h3>
+                        <button type="button" class="close-btn" onclick="closePortionSheet()" aria-label="Yopish">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                        </button>
+                    </div>
+                    <p id="portion-sheet-desc" class="portion-sheet-desc"></p>
+                </div>
+            </div>
+
+            <div class="portion-section-lbl">
+                <span id="portion-sheet-choose-lbl">Porsiya / hajmni tanlang</span>
+            </div>
+            <div class="portion-options-list" id="portion-options-list" role="radiogroup"></div>
+
+            <div class="portion-sheet-footer">
+                <div class="portion-qty-stepper">
+                    <button type="button" class="portion-qty-btn" onclick="changePortionSheetQty(-1)" aria-label="Kamaytirish">−</button>
+                    <span class="portion-qty-val" id="portion-sheet-qty">1</span>
+                    <button type="button" class="portion-qty-btn" onclick="changePortionSheetQty(1)" aria-label="Ko'paytirish">+</button>
+                </div>
+                <button type="button" class="portion-add-cta" id="portion-sheet-add-btn" onclick="confirmAddPortionToCart()">
+                    Savatchaga qo'shish
+                </button>
+            </div>
+        </div>
     </div>
 
     <!-- Cart / Checkout Modal -->
@@ -1107,7 +1602,14 @@
                 apply_promo: "Qo'llash",
                 promo_applied: "chegirma",
                 promo_invalid: "Promokod mavjud emas yoki muddati tugagan",
-                kcal_unit: "kkal"
+                kcal_unit: "kkal",
+                portion_variants_suffix: "xil porsiya",
+                price_from_prefix: "",
+                price_from_suffix: "dan",
+                choose_portion: "Porsiya / hajmni tanlang",
+                add_to_cart_btn: "Savatchaga qo'shish",
+                in_cart_short: "Savatda",
+                sold_out: "Tugagan"
             },
             ru: {
                 header_sub: "Быстрая доставка",
@@ -1137,7 +1639,14 @@
                 apply_promo: "Применить",
                 promo_applied: "скидка",
                 promo_invalid: "Промокод не существует или неактивен",
-                kcal_unit: "ккал"
+                kcal_unit: "ккал",
+                portion_variants_suffix: "варианта",
+                price_from_prefix: "от",
+                price_from_suffix: "",
+                choose_portion: "Выберите порцию / объём",
+                add_to_cart_btn: "В корзину",
+                in_cart_short: "В корзине",
+                sold_out: "Закончилось"
             },
             en: {
                 header_sub: "Fast Delivery",
@@ -1167,7 +1676,14 @@
                 apply_promo: "Apply",
                 promo_applied: "discount",
                 promo_invalid: "Promo code does not exist or expired",
-                kcal_unit: "kcal"
+                kcal_unit: "kcal",
+                portion_variants_suffix: "options",
+                price_from_prefix: "from",
+                price_from_suffix: "",
+                choose_portion: "Select portion / size",
+                add_to_cart_btn: "Add to cart",
+                in_cart_short: "In cart",
+                sold_out: "Sold Out"
             }
         };
 
@@ -1659,6 +2175,425 @@
         let userLat = null;
         let userLon = null;
         let activeCategoryId = null;
+        let renderedDishGroups = {};
+        let portionSheetState = { groupKey: null, selectedVariantId: null, qty: 1 };
+
+        function escapeHtmlApp(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function formatCompactPrice(amount) {
+            const n = Number(amount || 0);
+            if (!Number.isFinite(n)) return '0';
+            return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+        }
+
+        function resolveDishImgUrl(rawImg) {
+            const cleaned = String(rawImg || '').trim();
+            if (!cleaned) return '/static/uploads/menu/toshkent_osh.jpg?v=20261206';
+            if (cleaned.startsWith('http://') || cleaned.startsWith('https://') || cleaned.startsWith('/')) {
+                return cleaned;
+            }
+            return '/static/uploads/' + cleaned;
+        }
+
+        function parsePortionFromName(rawName) {
+            const name = String(rawName || '').trim();
+            if (!name) return { base: '', portion: '', shortLabel: '', kind: 'none' };
+
+            const parenMatch = name.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+            if (parenMatch) {
+                const base = parenMatch[1].trim();
+                const inner = parenMatch[2].trim();
+
+                const numPor = inner.match(/^(\d+(?:[.,]\d+)?)\s*(?:porsiya|порции|порция|portions?|p|п)?$/i);
+                if (numPor && base) {
+                    const num = numPor[1].replace(',', '.');
+                    return { base, portion: inner, shortLabel: num, kind: 'portion', numVal: parseFloat(num) };
+                }
+
+                const volParen = inner.match(/^(\d+(?:[.,]\d+)?)\s*(l|л|ml|мл|litr|литр)$/i);
+                if (volParen && base) {
+                    const num = volParen[1].replace(',', '.');
+                    const unitRaw = volParen[2];
+                    const isMl = unitRaw.toLowerCase().startsWith('m') || unitRaw.toLowerCase().startsWith('м');
+                    const unit = isMl ? (unitRaw.toLowerCase().startsWith('м') ? 'мл' : 'ml') : (unitRaw.toLowerCase() === 'л' ? 'л' : 'L');
+                    const label = `${num}${unit}`;
+                    return { base, portion: label, shortLabel: label, kind: 'volume', numVal: parseFloat(num) };
+                }
+
+                const sizeWord = inner.match(/^(katta|kichik|oddiy|standart|o['ʻ`’]?rta|full|large|small|medium|regular|mini|большой|большая|маленький|маленькая|средний|обычный|полная)$/i);
+                if (sizeWord && base) {
+                    const cap = inner.charAt(0).toUpperCase() + inner.slice(1).toLowerCase();
+                    return { base, portion: cap, shortLabel: cap, kind: 'size' };
+                }
+            }
+
+            const volTrail = name.match(/^(.*?)\s+(\d+(?:[.,]\d+)?)\s*(l|л|ml|мл)\s*$/i);
+            if (volTrail && volTrail[1].trim()) {
+                const base = volTrail[1].trim();
+                const num = volTrail[2].replace(',', '.');
+                const unitRaw = volTrail[3];
+                const isMl = unitRaw.toLowerCase().startsWith('m') || unitRaw.toLowerCase().startsWith('м');
+                const unit = isMl ? (unitRaw.toLowerCase().startsWith('м') ? 'мл' : 'ml') : (unitRaw.toLowerCase() === 'л' ? 'л' : 'L');
+                const label = `${num}${unit}`;
+                return { base, portion: label, shortLabel: label, kind: 'volume', numVal: parseFloat(num) };
+            }
+
+            const wordTrail = name.match(/^(.*?)\s+(stakan|стакан|glass|kichik|katta|mini|большой|маленький)\s*$/i);
+            if (wordTrail && wordTrail[1].trim()) {
+                const base = wordTrail[1].trim();
+                const w = wordTrail[2].trim();
+                const cap = w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+                return { base, portion: cap, shortLabel: cap, kind: 'size' };
+            }
+
+            const leadWord = name.match(/^(мини|mini)\s+(.+)$/i);
+            if (leadWord && leadWord[2].trim()) {
+                const base = leadWord[2].trim();
+                const w = leadWord[1].trim();
+                const cap = w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+                return { base: base.charAt(0).toUpperCase() + base.slice(1), portion: cap, shortLabel: cap, kind: 'size' };
+            }
+
+            return { base: name, portion: '', shortLabel: '', kind: 'none' };
+        }
+
+        function getPortionRegularLabel(lang) {
+            if (lang === 'ru') return 'Обычный';
+            if (lang === 'en') return 'Regular';
+            return 'Oddiy';
+        }
+
+        function formatParsedPortionLabel(parsed, lang) {
+            if (parsed.kind === 'portion') {
+                const num = parsed.shortLabel;
+                if (lang === 'ru') return `${num} порц.`;
+                if (lang === 'en') return `${num} por.`;
+                return `${num} porsiya`;
+            }
+            return parsed.portion || getPortionRegularLabel(lang);
+        }
+
+        function groupDishesByPortion(dishes) {
+            const list = Array.isArray(dishes) ? dishes : [];
+            const lang = currentLang || 'uz';
+
+            const parsedCanon = list.map(d => ({
+                dish: d,
+                canon: parsePortionFromName(d.name || '')
+            }));
+
+            const explicitBasesByCat = new Map();
+            parsedCanon.forEach(({ dish, canon }) => {
+                if (canon.kind !== 'none') {
+                    const catKey = String(dish.category_id || 0);
+                    if (!explicitBasesByCat.has(catKey)) explicitBasesByCat.set(catKey, new Set());
+                    explicitBasesByCat.get(catKey).add(canon.base.toLowerCase());
+                }
+            });
+
+            const groupsMap = new Map();
+            const orderedKeys = [];
+
+            parsedCanon.forEach(({ dish, canon }) => {
+                const catKey = String(dish.category_id || 0);
+                const explicitBases = explicitBasesByCat.get(catKey);
+                let baseKey = canon.base.toLowerCase();
+
+                if (canon.kind === 'none' && explicitBases) {
+                    const withoutNon = baseKey.replace(/\s+non$/i, '').trim();
+                    if (withoutNon !== baseKey && explicitBases.has(withoutNon)) {
+                        baseKey = withoutNon;
+                    }
+                }
+
+                const groupKey = `${catKey}::${baseKey}`;
+                if (!groupsMap.has(groupKey)) {
+                    groupsMap.set(groupKey, []);
+                    orderedKeys.push(groupKey);
+                }
+                groupsMap.get(groupKey).push({ dish, canon });
+            });
+
+            return orderedKeys.map(groupKey => {
+                const entries = groupsMap.get(groupKey);
+                if (entries.length === 1) {
+                    const only = entries[0].dish;
+                    return {
+                        groupKey,
+                        isGrouped: false,
+                        category_id: only.category_id,
+                        baseName: getItemName(only),
+                        description: getItemDesc(only),
+                        image_url: only.image_url,
+                        minPrice: Number(only.price || 0),
+                        hasAvailable: only.is_available !== false,
+                        hasPromo: Boolean(only.old_price && only.old_price > only.price),
+                        variants: [{
+                            id: only.id,
+                            label: '',
+                            shortLabel: '',
+                            price: Number(only.price || 0),
+                            is_available: only.is_available !== false,
+                            originalDish: only
+                        }]
+                    };
+                }
+
+                const variants = entries.map(({ dish, canon }) => {
+                    const locName = getItemName(dish);
+                    const locParsed = parsePortionFromName(locName);
+                    let label, shortLabel;
+                    if (locParsed.kind !== 'none') {
+                        label = formatParsedPortionLabel(locParsed, lang);
+                        shortLabel = locParsed.shortLabel;
+                    } else if (canon.kind !== 'none') {
+                        label = formatParsedPortionLabel(canon, lang);
+                        shortLabel = canon.shortLabel;
+                    } else {
+                        label = getPortionRegularLabel(lang);
+                        shortLabel = getPortionRegularLabel(lang);
+                    }
+                    return {
+                        id: dish.id,
+                        label,
+                        shortLabel,
+                        price: Number(dish.price || 0),
+                        is_available: dish.is_available !== false,
+                        originalDish: dish,
+                        _locBase: locParsed.base
+                    };
+                }).sort((a, b) => a.price - b.price || a.id - b.id);
+
+                const hasDecimalShort = variants.some(v => /^\d+\.\d+$/.test(v.shortLabel));
+                if (hasDecimalShort) {
+                    variants.forEach(v => {
+                        if (/^\d+$/.test(v.shortLabel)) {
+                            v.shortLabel = `${v.shortLabel}.0`;
+                        }
+                    });
+                }
+
+                const withLocSuffix = variants.find(v => {
+                    const lp = parsePortionFromName(getItemName(v.originalDish));
+                    return lp.kind !== 'none' && lp.base;
+                });
+                const baseName = withLocSuffix
+                    ? withLocSuffix._locBase
+                    : (variants[0]._locBase || entries[0].canon.base);
+
+                variants.forEach(v => delete v._locBase);
+
+                const primaryDish = variants.find(v => v.is_available)?.originalDish || variants[0].originalDish;
+                const minPrice = Math.min(...variants.map(v => v.price));
+                const hasAvailable = variants.some(v => v.is_available);
+                const hasPromo = variants.some(v => v.originalDish.old_price && v.originalDish.old_price > v.price);
+
+                return {
+                    groupKey,
+                    isGrouped: true,
+                    category_id: primaryDish.category_id,
+                    baseName,
+                    description: getItemDesc(primaryDish),
+                    image_url: primaryDish.image_url,
+                    minPrice,
+                    hasAvailable,
+                    hasPromo,
+                    variants
+                };
+            });
+        }
+
+        function getGroupCartQty(group) {
+            if (!group || !group.variants) return 0;
+            return group.variants.reduce((sum, v) => sum + (cart[v.id] ? cart[v.id].qty : 0), 0);
+        }
+
+        function refreshGroupedCardsUI() {
+            const cards = Array.from(document.querySelectorAll('.menu-item[data-group-key]'));
+            Object.values(renderedDishGroups).forEach(group => {
+                if (!group.isGrouped) return;
+                const cardEl = cards.find(el => el.dataset.groupKey === group.groupKey);
+                if (!cardEl) return;
+                const totalQty = getGroupCartQty(group);
+                cardEl.classList.toggle('in-cart', totalQty > 0);
+                const badgeEl = cardEl.querySelector('.group-cart-badge');
+                if (totalQty > 0) {
+                    if (badgeEl) {
+                        badgeEl.textContent = String(totalQty);
+                    } else {
+                        const imgBox = cardEl.querySelector('.img-container');
+                        if (imgBox) {
+                            const span = document.createElement('span');
+                            span.className = 'group-cart-badge';
+                            span.textContent = String(totalQty);
+                            imgBox.appendChild(span);
+                        }
+                    }
+                } else if (badgeEl) {
+                    badgeEl.remove();
+                }
+            });
+        }
+
+        function openPortionSheet(groupKey) {
+            const group = renderedDishGroups[groupKey];
+            if (!group || !group.isGrouped) return;
+
+            const firstAvail = group.variants.find(v => v.is_available) || group.variants[0];
+            portionSheetState = {
+                groupKey,
+                selectedVariantId: firstAvail ? firstAvail.id : null,
+                qty: 1
+            };
+
+            const chooseLbl = document.getElementById('portion-sheet-choose-lbl');
+            if (chooseLbl) chooseLbl.textContent = t('choose_portion');
+
+            renderPortionSheetBody();
+
+            const modal = document.getElementById('portion-modal');
+            if (modal) modal.classList.add('active');
+            if (tg && tg.HapticFeedback) {
+                try { tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
+            }
+        }
+
+        function closePortionSheet() {
+            const modal = document.getElementById('portion-modal');
+            if (modal) modal.classList.remove('active');
+        }
+
+        function selectPortionVariant(variantId) {
+            const group = renderedDishGroups[portionSheetState.groupKey];
+            if (!group) return;
+            const found = group.variants.find(v => v.id === variantId);
+            if (!found || !found.is_available) return;
+            portionSheetState.selectedVariantId = variantId;
+            renderPortionSheetBody();
+            if (tg && tg.HapticFeedback) {
+                try { tg.HapticFeedback.selectionChanged(); } catch (e) {}
+            }
+        }
+
+        function changePortionSheetQty(delta) {
+            portionSheetState.qty = Math.max(1, (portionSheetState.qty || 1) + delta);
+            renderPortionSheetFooter();
+            if (tg && tg.HapticFeedback) {
+                try { tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
+            }
+        }
+
+        function renderPortionSheetBody() {
+            const group = renderedDishGroups[portionSheetState.groupKey];
+            if (!group) return;
+
+            const selectedVar = group.variants.find(v => v.id === portionSheetState.selectedVariantId) || group.variants[0];
+            const heroDish = selectedVar ? selectedVar.originalDish : group.variants[0].originalDish;
+
+            const imgEl = document.getElementById('portion-sheet-img');
+            const titleEl = document.getElementById('portion-sheet-title');
+            const descEl = document.getElementById('portion-sheet-desc');
+            const listEl = document.getElementById('portion-options-list');
+
+            if (imgEl) {
+                imgEl.src = resolveDishImgUrl(heroDish.image_url || group.image_url);
+                imgEl.alt = group.baseName;
+                imgEl.onerror = function() {
+                    this.onerror = null;
+                    this.src = '/static/uploads/menu/toshkent_osh.jpg?v=20261206';
+                };
+            }
+            if (titleEl) titleEl.textContent = group.baseName;
+            if (descEl) descEl.textContent = getItemDesc(heroDish) || group.description || '';
+
+            const curr = t('currency');
+            if (listEl) {
+                listEl.innerHTML = group.variants.map(v => {
+                    const isSelected = v.id === portionSheetState.selectedVariantId;
+                    const isAvail = v.is_available !== false;
+                    const existingQty = cart[v.id] ? cart[v.id].qty : 0;
+                    const hasOld = v.originalDish.old_price && v.originalDish.old_price > v.price;
+                    return `
+                        <button
+                            type="button"
+                            role="radio"
+                            aria-checked="${isSelected ? 'true' : 'false'}"
+                            class="portion-option-row${isSelected ? ' selected' : ''}${!isAvail ? ' is-disabled' : ''}"
+                            ${!isAvail ? 'disabled' : `onclick="selectPortionVariant(${Number(v.id)})"`}
+                        >
+                            <span class="portion-opt-left">
+                                <span class="portion-radio-circle"><span class="portion-radio-dot"></span></span>
+                                <span class="portion-opt-name">${escapeHtmlApp(v.label)}</span>
+                                ${existingQty > 0 ? `<span class="portion-opt-incart-pill">${escapeHtmlApp(t('in_cart_short'))}: ${existingQty}</span>` : ''}
+                                ${!isAvail ? `<span class="portion-opt-soldout-pill">${escapeHtmlApp(t('sold_out'))}</span>` : ''}
+                            </span>
+                            <span class="portion-opt-right">
+                                <span class="portion-opt-price">${formatCompactPrice(v.price)} ${escapeHtmlApp(curr)}</span>
+                                ${hasOld ? `<span class="portion-opt-oldprice">${formatCompactPrice(v.originalDish.old_price)} ${escapeHtmlApp(curr)}</span>` : ''}
+                            </span>
+                        </button>
+                    `;
+                }).join('');
+            }
+
+            renderPortionSheetFooter();
+        }
+
+        function renderPortionSheetFooter() {
+            const group = renderedDishGroups[portionSheetState.groupKey];
+            if (!group) return;
+            const selectedVar = group.variants.find(v => v.id === portionSheetState.selectedVariantId);
+            const qtyEl = document.getElementById('portion-sheet-qty');
+            const addBtn = document.getElementById('portion-sheet-add-btn');
+
+            if (qtyEl) qtyEl.textContent = String(portionSheetState.qty || 1);
+
+            if (addBtn) {
+                if (!selectedVar || !selectedVar.is_available) {
+                    addBtn.disabled = true;
+                    addBtn.textContent = t('sold_out');
+                } else {
+                    addBtn.disabled = false;
+                    const sum = selectedVar.price * (portionSheetState.qty || 1);
+                    addBtn.textContent = `${t('add_to_cart_btn')} • ${formatCompactPrice(sum)} ${t('currency')}`;
+                }
+            }
+        }
+
+        function confirmAddPortionToCart() {
+            const group = renderedDishGroups[portionSheetState.groupKey];
+            if (!group) return;
+            const selectedVar = group.variants.find(v => v.id === portionSheetState.selectedVariantId);
+            if (!selectedVar || !selectedVar.is_available) return;
+
+            const realDish = selectedVar.originalDish;
+            const addQty = Math.max(1, portionSheetState.qty || 1);
+            if (!cart[realDish.id]) {
+                cart[realDish.id] = { item: realDish, qty: addQty };
+            } else {
+                cart[realDish.id].qty += addQty;
+            }
+
+            closePortionSheet();
+            refreshGroupedCardsUI();
+            updateCart();
+
+            if (tg && tg.HapticFeedback) {
+                try { tg.HapticFeedback.impactOccurred('medium'); } catch (e) {}
+            }
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closePortionSheet();
+        });
 
         function applyPromotions(menu, promotions) {
             if (!promotions || promotions.length === 0) return menu;
@@ -2115,35 +3050,109 @@
             }
 
             if (filtered.length === 0) {
-                container.innerHTML = `<div style="text-align:center; padding:30px; color:var(--text-muted); grid-column: 1 / -1;">${t('empty_cat')}</div>`;
+                container.innerHTML = `<div style="text-align:center; padding:30px; color:var(--text-muted); grid-column: 1 / -1;">${escapeHtmlApp(t('empty_cat'))}</div>`;
                 return;
             }
 
-            const curr = t('currency');
-
+            // Clean any unavailable items from cart
             filtered.forEach(item => {
-                const inCart = cart[item.id] ? cart[item.id].qty : 0;
-                const trName = getItemName(item);
-                const trDesc = getItemDesc(item);
-
-                const div = document.createElement('div');
-                div.className = `menu-item ${inCart > 0 ? 'in-cart' : ''}`;
-                div.id = `item-${item.id}`;
-
-                const rawImg = (item.image_url || '').trim();
-                const imgUrl = !rawImg
-                    ? '/static/uploads/menu/toshkent_osh.jpg?v=20261206'
-                    : (rawImg.startsWith('http://') || rawImg.startsWith('https://') || rawImg.startsWith('/'))
-                        ? rawImg
-                        : '/static/uploads/' + rawImg;
-
-                const isPromo = item.old_price && item.old_price > item.price;
-                const isAvailable = item.is_available !== false;
-
-                if (!isAvailable && cart[item.id]) {
+                if (item.is_available === false && cart[item.id]) {
                     delete cart[item.id];
                     updateCart();
                 }
+            });
+
+            const curr = t('currency');
+            const groups = groupDishesByPortion(filtered);
+            renderedDishGroups = {};
+
+            groups.forEach(group => {
+                renderedDishGroups[group.groupKey] = group;
+
+                // Multi-portion grouped card -> opens Bottom Sheet on tap
+                if (group.isGrouped) {
+                    const groupCartCount = getGroupCartQty(group);
+                    const isAvailable = group.hasAvailable;
+                    const imgUrl = resolveDishImgUrl(group.image_url);
+                    const safeTitle = escapeHtmlApp(group.baseName);
+                    const safeKey = escapeHtmlApp(group.groupKey);
+                    const minPriceFormatted = formatCompactPrice(group.minPrice);
+                    const fromPrefix = t('price_from_prefix');
+                    const fromSuffix = t('price_from_suffix');
+                    const fromPriceText = fromPrefix
+                        ? `${fromPrefix} ${minPriceFormatted} ${curr}`
+                        : `${minPriceFormatted} ${curr} ${fromSuffix}`.trim();
+
+                    const div = document.createElement('div');
+                    div.className = `menu-item multi-portion-card${groupCartCount > 0 ? ' in-cart' : ''}`;
+                    div.dataset.groupKey = group.groupKey;
+                    if (isAvailable) {
+                        div.onclick = () => openPortionSheet(group.groupKey);
+                    }
+
+                    const badgeHtml = group.hasPromo ? `
+                        <div style="position:absolute; top:8px; left:8px; background:linear-gradient(135deg, #EF4444, #DC2626); color:#ffffff; font-size:10px; font-weight:700; padding:3px 7px; border-radius:7px; z-index:2; display:inline-flex; align-items:center; gap:3px; box-shadow:0 2px 6px rgba(0,0,0,0.22);">
+                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg><span>PROMO</span>
+                        </div>
+                    ` : '';
+
+                    const outOfStockBadge = !isAvailable ? `
+                        <div style="position:absolute; top:8px; right:8px; background:#EF4444; color:#ffffff; font-size:10px; font-weight:800; padding:2px 7px; border-radius:6px; z-index:2; box-shadow:0 2px 6px rgba(0,0,0,0.4);">
+                            ${escapeHtmlApp(t('sold_out'))}
+                        </div>
+                    ` : '';
+
+                    const cartCountBadge = (isAvailable && groupCartCount > 0)
+                        ? `<span class="group-cart-badge">${groupCartCount}</span>`
+                        : '';
+
+                    div.innerHTML = `
+                        <div class="img-container">
+                            ${badgeHtml}
+                            ${outOfStockBadge}
+                            ${cartCountBadge}
+                            <img src="${escapeHtmlApp(imgUrl)}" alt="${safeTitle}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/static/uploads/menu/toshkent_osh.jpg?v=20261206'" style="${!isAvailable ? 'filter: grayscale(40%); opacity: 0.85;' : ''}">
+                        </div>
+                        <div class="item-info">
+                            <div>
+                                <h4 class="item-name" style="${!isAvailable ? 'color:var(--text-muted);' : ''}">${safeTitle}</h4>
+                                <span class="portion-count-pill">
+                                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
+                                    <span>${group.variants.length} ${escapeHtmlApp(t('portion_variants_suffix'))}</span>
+                                </span>
+                            </div>
+                            <div class="price-row" style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                                <span class="item-price-from">${escapeHtmlApp(fromPriceText)}</span>
+                                ${isAvailable ? `
+                                    <button type="button" class="portion-choose-btn" aria-label="${safeTitle}">
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                                    </button>
+                                ` : `
+                                    <span class="out-of-stock-text" style="color: #EF4444; font-size: 10.5px; font-weight: 800; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.35); padding: 4px 7px; border-radius: 6px; white-space: nowrap; display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0;">
+                                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="3" style="vertical-align: middle;"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg>
+                                        ${escapeHtmlApp(t('sold_out'))}
+                                    </span>
+                                `}
+                            </div>
+                        </div>
+                    `;
+                    container.appendChild(div);
+                    return;
+                }
+
+                // Standalone single-variant dish (instant + / − right on card, no Bottom Sheet)
+                const item = group.variants[0].originalDish;
+                const inCart = cart[item.id] ? cart[item.id].qty : 0;
+                const trName = escapeHtmlApp(getItemName(item));
+                const trDesc = escapeHtmlApp(getItemDesc(item) || '');
+                const imgUrl = resolveDishImgUrl(item.image_url);
+                const isPromo = item.old_price && item.old_price > item.price;
+                const isAvailable = item.is_available !== false;
+                const safeId = Number(item.id);
+
+                const div = document.createElement('div');
+                div.className = `menu-item ${inCart > 0 ? 'in-cart' : ''}`;
+                div.id = `item-${safeId}`;
 
                 const badgeHtml = isPromo ? `
                     <div style="position:absolute; top:8px; left:8px; background:linear-gradient(135deg, #EF4444, #DC2626); color:#ffffff; font-size:10px; font-weight:700; padding:3px 7px; border-radius:7px; z-index:2; display:inline-flex; align-items:center; gap:3px; box-shadow:0 2px 6px rgba(0,0,0,0.22);">
@@ -2153,23 +3162,23 @@
 
                 const outOfStockBadge = !isAvailable ? `
                     <div style="position:absolute; top:8px; right:8px; background:#EF4444; color:#ffffff; font-size:10px; font-weight:800; padding:2px 7px; border-radius:6px; z-index:2; box-shadow:0 2px 6px rgba(0,0,0,0.4);">
-                        ${currentLang === 'ru' ? 'Закончилось' : currentLang === 'en' ? 'Sold Out' : 'Tugagan'}
+                        ${escapeHtmlApp(t('sold_out'))}
                     </div>
                 ` : '';
 
                 const calHtml = (item.calories && item.calories > 0 && isAvailable) ? `
                     <div style="position:absolute; top:8px; right:8px; background:rgba(0,0,0,0.65); backdrop-filter:blur(4px); color:#F59E0B; font-size:10px; font-weight:700; padding:3px 7px; border-radius:7px; z-index:2; border:1px solid rgba(245,158,11,0.35); display:inline-flex; align-items:center; gap:3px;">
-                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2c0 0-4 3-4 8a4 4 0 0 0 8 0c0-5-4-8-4-8z"></path><path d="M12 12c-1.5 0-2.5 1-2.5 2.5a2.5 2.5 0 0 0 5 0C14.5 13 13.5 12 12 12z"></path></svg><span>${item.calories} ${t('kcal_unit')}</span>
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2c0 0-4 3-4 8a4 4 0 0 0 8 0c0-5-4-8-4-8z"></path><path d="M12 12c-1.5 0-2.5 1-2.5 2.5a2.5 2.5 0 0 0 5 0C14.5 13 13.5 12 12 12z"></path></svg><span>${Number(item.calories)} ${escapeHtmlApp(t('kcal_unit'))}</span>
                     </div>
                 ` : '';
 
                 const priceHtml = isPromo ? `
                     <span class="item-price" style="display:flex; flex-direction:column; line-height:1.2;">
-                        <span>${item.price.toLocaleString()} ${curr}</span>
-                        <s style="color:var(--text-muted); font-size:10px; font-weight:normal; text-decoration:line-through;">${item.old_price.toLocaleString()} ${curr}</s>
+                        <span>${formatCompactPrice(item.price)} ${escapeHtmlApp(curr)}</span>
+                        <s style="color:var(--text-muted); font-size:10px; font-weight:normal; text-decoration:line-through;">${formatCompactPrice(item.old_price)} ${escapeHtmlApp(curr)}</s>
                     </span>
                 ` : `
-                    <span class="item-price">${item.price.toLocaleString()} ${curr}</span>
+                    <span class="item-price">${formatCompactPrice(item.price)} ${escapeHtmlApp(curr)}</span>
                 `;
 
                 div.innerHTML = `
@@ -2177,26 +3186,26 @@
                         ${badgeHtml}
                         ${outOfStockBadge}
                         ${calHtml}
-                        <img src="${imgUrl}" alt="${trName}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/static/uploads/menu/toshkent_osh.jpg?v=20261206'" style="${!isAvailable ? 'filter: grayscale(40%); opacity: 0.85;' : ''}">
+                        <img src="${escapeHtmlApp(imgUrl)}" alt="${trName}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/static/uploads/menu/toshkent_osh.jpg?v=20261206'" style="${!isAvailable ? 'filter: grayscale(40%); opacity: 0.85;' : ''}">
                     </div>
                     <div class="item-info">
                         <div>
                             <h4 class="item-name" style="${!isAvailable ? 'color:var(--text-muted);' : ''}">${trName}</h4>
-                            <p class="item-desc">${trDesc || ''}</p>
+                            <p class="item-desc">${trDesc}</p>
                         </div>
                         <div class="price-row" style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
                             ${priceHtml}
                             ${isAvailable ? `
-                                <button class="add-btn" onclick="add(${item.id})">+</button>
+                                <button class="add-btn" onclick="add(${safeId})">+</button>
                                 <div class="qty-controls">
-                                    <button class="qty-btn" onclick="minus(${item.id})">−</button>
-                                    <span class="qty-val" id="qty-${item.id}">${inCart}</span>
-                                    <button class="qty-btn" onclick="add(${item.id})">+</button>
+                                    <button class="qty-btn" onclick="minus(${safeId})">−</button>
+                                    <span class="qty-val" id="qty-${safeId}">${inCart}</span>
+                                    <button class="qty-btn" onclick="add(${safeId})">+</button>
                                 </div>
                             ` : `
                                 <span class="out-of-stock-text" style="color: #EF4444; font-size: 10.5px; font-weight: 800; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.35); padding: 4px 7px; border-radius: 6px; white-space: nowrap; display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0;">
                                     <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="3" style="vertical-align: middle;"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg>
-                                    ${currentLang === 'ru' ? 'Закончилось' : currentLang === 'en' ? 'Sold Out' : 'Tugagan'}
+                                    ${escapeHtmlApp(t('sold_out'))}
                                 </span>
                             `}
                         </div>
@@ -2218,6 +3227,7 @@
             }
             const qtyEl = document.getElementById(`qty-${id}`);
             if (qtyEl) qtyEl.innerText = cart[id].qty;
+            refreshGroupedCardsUI();
             updateCart();
             if (tg && tg.HapticFeedback) {
                 try { tg.HapticFeedback.impactOccurred('light'); } catch(e) {}
@@ -2235,6 +3245,7 @@
                     const qtyEl = document.getElementById(`qty-${id}`);
                     if (qtyEl) qtyEl.innerText = cart[id].qty;
                 }
+                refreshGroupedCardsUI();
                 updateCart();
                 if (tg && tg.HapticFeedback) {
                     try { tg.HapticFeedback.impactOccurred('light'); } catch(e) {}
@@ -2386,12 +3397,17 @@
             const curr = t('currency');
             for (let id in cart) {
                 const c = cart[id];
-                const trName = getItemName(c.item);
+                const safeId = Number(c.item.id);
+                const trName = escapeHtmlApp(getItemName(c.item));
                 html += `
                     <div class="cart-list-item">
                         <div class="cart-list-item-name">${trName}</div>
-                        <div class="cart-list-item-qty">${c.qty} x</div>
-                        <div class="cart-list-item-price">${(c.item.price * c.qty).toLocaleString()} ${curr}</div>
+                        <div class="cart-item-controls">
+                            <button type="button" class="cart-mini-btn" onclick="minus(${safeId})" aria-label="Kamaytirish">−</button>
+                            <span class="cart-mini-qty">${c.qty}</span>
+                            <button type="button" class="cart-mini-btn" onclick="add(${safeId})" aria-label="Ko'paytirish">+</button>
+                        </div>
+                        <div class="cart-list-item-price">${formatCompactPrice(c.item.price * c.qty)} ${escapeHtmlApp(curr)}</div>
                     </div>
                 `;
             }
@@ -2564,6 +3580,8 @@
                 if (data.success) {
                     cart = {};
                     removePromoCode();
+                    refreshGroupedCardsUI();
+                    if (activeCategoryId) renderMenu(activeCategoryId);
                     updateCart();
                     closeModal();
 
