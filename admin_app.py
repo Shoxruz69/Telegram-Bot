@@ -360,6 +360,20 @@ class OrderItem(db.Model):
     def __repr__(self):
         return f"{self.name} x{self.quantity}"
 
+
+class Courier(db.Model):
+    """Yetkazib beruvchi kuryerlar yoki kuryerlar Telegram guruhi"""
+    __tablename__ = 'couriers'
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    tenant_id = db.Column(db.Integer, default=1, index=True)
+    name = db.Column(db.String(120), nullable=False)
+    phone = db.Column(db.String(50), default="")
+    telegram_chat_id = db.Column(db.String(64), default="")
+    is_active = db.Column(db.Boolean, default=True)
+
+    def __repr__(self):
+        return f"Courier({self.name})"
+
 class Order(db.Model):
     __tablename__ = 'orders'
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
@@ -697,13 +711,7 @@ with app.app_context():
             print("[BuilderIngredient seed error]:", bie)
             db.session.rollback()
 
-        # Seed initial sample promo code if table is empty
-        try:
-            if PromoCode.query.count() == 0:
-                db.session.add(PromoCode(code='696JF', discount_percent=3, is_active=True, tenant_id=1))
-                db.session.commit()
-        except Exception as pe:
-            print("[Promo seed error]:", pe)
+        # Sample promocode auto-seeding disabled so Discounts section stays clean when cleared
 
         # Existing buyurtmalarga order_reset_hours sozlamasiga ko'ra daily_id berish
         def recalculate_daily_ids():
@@ -1979,6 +1987,258 @@ def api_admin_order_delete(order_id):
     return jsonify({'success': True})
 
 
+def _extract_customer_fields_from_address(raw_addr):
+    """POS va WebApp buyurtma manzilidan mijoz ismi va toza yetkazib berish manzilini ajratadi."""
+    text = str(raw_addr or '').strip()
+    if not text or text.upper() == 'N/A':
+        return '', ''
+    name = ''
+    clean_parts = []
+    if '|' in text:
+        for part in [p.strip() for p in text.split('|')]:
+            if not part:
+                continue
+            low = part.lower()
+            if low.startswith('mijoz:'):
+                val = part.split(':', 1)[1].strip()
+                if val and val.lower() != 'mijoz':
+                    name = val
+            elif part.startswith('[') and part.endswith(']'):
+                continue
+            elif low.startswith('izoh:'):
+                continue
+            elif low in ('olib ketish / zalda', 'olib ketish', 'zalda', 'n/a'):
+                continue
+            else:
+                clean_parts.append(part)
+        return name, ', '.join(clean_parts)
+    if text.lower() in ('olib ketish / zalda', 'olib ketish', 'zalda'):
+        return '', ''
+    return '', text
+
+
+@app.route('/api/admin/customers/search')
+@login_required
+def api_admin_customers_search():
+    """POS Rasmiylashtirish oynasi uchun telefon raqami bo'yicha doimiy mijozlarni qidiradi."""
+    t_id = get_current_tenant_id()
+    q_raw = str(request.args.get('q', '')).strip()
+    q_digits = re.sub(r'\D', '', q_raw)
+    if len(q_digits) < 3:
+        return jsonify({'success': True, 'customers': []})
+
+    orders = Order.query.filter_by(tenant_id=t_id).order_by(Order.id.desc()).limit(1000).all()
+    customers_map = {}
+
+    for o in orders:
+        phone = str(o.user.phone if (o.user and o.user.phone) else '').strip()
+        if not phone:
+            continue
+        digits = re.sub(r'\D', '', phone)
+        if not digits:
+            continue
+        if q_digits not in digits and q_raw.lower() not in phone.lower():
+            continue
+
+        c_name, c_addr = _extract_customer_fields_from_address(o.address)
+        is_cancelled = (o.status == 'Bekor qilindi')
+
+        rec = customers_map.get(digits)
+        if not rec:
+            dt_str = ''
+            if o.created_at:
+                dt_str = (o.created_at + timedelta(hours=5)).strftime("%d.%m.%Y")
+            rec = {
+                'phone': phone,
+                'customer_name': c_name,
+                'address': c_addr,
+                'orders_count': 0 if is_cancelled else 1,
+                'last_order_date': dt_str,
+                '_last_id': o.id
+            }
+            customers_map[digits] = rec
+        else:
+            if not is_cancelled:
+                rec['orders_count'] += 1
+            if not rec['customer_name'] and c_name:
+                rec['customer_name'] = c_name
+            if not rec['address'] and c_addr:
+                rec['address'] = c_addr
+
+    # Also include registered users with phone even if no orders yet
+    matched_users = User.query.filter_by(tenant_id=t_id).filter(User.phone.isnot(None)).all()
+    for u in matched_users:
+        phone = str(u.phone or '').strip()
+        digits = re.sub(r'\D', '', phone)
+        if not digits or (q_digits not in digits and q_raw.lower() not in phone.lower()):
+            continue
+        if digits not in customers_map:
+            customers_map[digits] = {
+                'phone': phone,
+                'customer_name': '',
+                'address': '',
+                'orders_count': 0,
+                'last_order_date': '',
+                '_last_id': 0
+            }
+
+    results = sorted(
+        customers_map.values(),
+        key=lambda c: (-c['orders_count'], -c['_last_id'])
+    )[:8]
+    for r in results:
+        r.pop('_last_id', None)
+
+    return jsonify({'success': True, 'customers': results})
+
+
+@app.route('/api/admin/couriers')
+@login_required
+def api_admin_couriers_list():
+    t_id = get_current_tenant_id()
+    couriers = Courier.query.filter_by(tenant_id=t_id, is_active=True).order_by(Courier.id.asc()).all()
+    t_obj = Tenant.query.get(t_id) or Tenant.query.first()
+    bot_token = (t_obj.bot_token if (t_obj and t_obj.bot_token) else get_primary_bot_token()) or ""
+    env_group_id = (os.getenv("COURIER_GROUP_ID") or os.getenv("COURIER_CHAT_ID") or "").strip()
+
+    items = [{
+        'id': c.id,
+        'name': c.name,
+        'phone': c.phone or '',
+        'telegram_chat_id': c.telegram_chat_id or ''
+    } for c in couriers]
+
+    return jsonify({
+        'success': True,
+        'couriers': items,
+        'has_bot_token': bool(bot_token),
+        'default_group_chat_id': env_group_id
+    })
+
+
+@app.route('/api/admin/couriers/create', methods=['POST'])
+@login_required
+def api_admin_couriers_create():
+    t_id = get_current_tenant_id()
+    data = request.get_json(force=True, silent=True) or {}
+    name = str(data.get('name', '')).strip()
+    phone = str(data.get('phone', '')).strip()
+    chat_id = str(data.get('telegram_chat_id', '')).strip()
+    if not name:
+        return jsonify({'success': False, 'error': "Kuryer yoki guruh nomini kiriting!"}), 400
+    c = Courier(tenant_id=t_id, name=name[:115], phone=phone[:48], telegram_chat_id=chat_id[:60], is_active=True)
+    db.session.add(c)
+    db.session.commit()
+    return jsonify({
+        'success': True,
+        'courier': {
+            'id': c.id,
+            'name': c.name,
+            'phone': c.phone or '',
+            'telegram_chat_id': c.telegram_chat_id or ''
+        }
+    })
+
+
+@app.route('/api/admin/couriers/<int:courier_id>/delete', methods=['POST'])
+@login_required
+def api_admin_couriers_delete(courier_id):
+    t_id = get_current_tenant_id()
+    c = Courier.query.filter_by(id=courier_id, tenant_id=t_id).first()
+    if not c:
+        return jsonify({'success': False, 'error': 'Kuryer topilmadi'}), 404
+    db.session.delete(c)
+    db.session.commit()
+    return jsonify({'success': True})
+
+
+@app.route('/api/admin/orders/<int:order_id>/send_courier', methods=['POST'])
+@login_required
+def api_admin_order_send_courier(order_id):
+    """Buyurtmani kuryerga (yoki kuryerlar guruhiga) Telegram bot orqali yuboradi va statusni Yetkazilmoqda ga o'tkazadi."""
+    t_id = get_current_tenant_id()
+    order = Order.query.filter_by(id=order_id, tenant_id=t_id).first()
+    if not order:
+        return jsonify({'success': False, 'error': 'Buyurtma topilmadi'}), 404
+
+    data = request.get_json(force=True, silent=True) or {}
+    courier_id = data.get('courier_id')
+    custom_chat_id = str(data.get('chat_id', '')).strip()
+    custom_message = str(data.get('message', '')).strip()
+
+    target_chat_id = ''
+    courier_name = ''
+    if courier_id:
+        try:
+            c_obj = Courier.query.filter_by(id=int(courier_id), tenant_id=t_id).first()
+            if c_obj:
+                target_chat_id = (c_obj.telegram_chat_id or '').strip()
+                courier_name = c_obj.name
+        except (ValueError, TypeError):
+            pass
+
+    if not target_chat_id and custom_chat_id:
+        target_chat_id = custom_chat_id
+    if not target_chat_id and data.get('use_default_group'):
+        target_chat_id = (os.getenv("COURIER_GROUP_ID") or os.getenv("COURIER_CHAT_ID") or "").strip()
+
+    # Build fallback text if frontend didn't pass one
+    if not custom_message:
+        daily_id = getattr(order, 'daily_id', None) or order.id
+        c_name, c_addr = _extract_customer_fields_from_address(order.address)
+        phone = order.user.phone if (order.user and order.user.phone) else '—'
+        items_lines = "\n".join([f"- {it.name} x{it.quantity} ({(it.price or 0) * (it.quantity or 1):,} so'm)" for it in order.items])
+        custom_message = (
+            f"YETKAZIB BERISH #{daily_id}\n"
+            f"Mijoz: {c_name or 'Mijoz'} ({phone})\n"
+            f"Manzil: {c_addr or order.address or 'Ko‘rsatilmagan'}\n"
+            f"Taomlar:\n{items_lines}\n"
+            f"Jami: {(order.total_amount or 0):,} so'm ({order.payment_method or 'Naqd'})"
+        )
+
+    # Update order status to Yetkazilmoqda
+    order.status = 'Yetkazilmoqda'
+    db.session.commit()
+    send_telegram_order_status_update(
+        order.user_id, order.id, 'Yetkazilmoqda', order.payment_method, order.total_amount,
+        tenant_id=order.tenant_id or t_id
+    )
+
+    t_obj = Tenant.query.get(t_id) or Tenant.query.first()
+    bot_token = (t_obj.bot_token if (t_obj and t_obj.bot_token) else get_primary_bot_token()) or ""
+
+    sent_via_bot = False
+    bot_error = ''
+    if bot_token and target_chat_id:
+        try:
+            tg_resp = requests.post(
+                f"https://api.telegram.org/bot{bot_token}/sendMessage",
+                json={
+                    'chat_id': target_chat_id,
+                    'text': custom_message,
+                    'disable_web_page_preview': True
+                },
+                timeout=10
+            )
+            tg_json = tg_resp.json() if tg_resp.content else {}
+            if tg_resp.ok and tg_json.get('ok'):
+                sent_via_bot = True
+            else:
+                bot_error = tg_json.get('description') or f"HTTP {tg_resp.status_code}"
+        except Exception as te:
+            bot_error = str(te)
+
+    return jsonify({
+        'success': True,
+        'status': 'Yetkazilmoqda',
+        'sent_via_bot': sent_via_bot,
+        'fallback_share': not sent_via_bot,
+        'courier_name': courier_name,
+        'bot_error': bot_error,
+        'message': custom_message
+    })
+
+
 @app.route('/api/admin/pos/order', methods=['POST'])
 @login_required
 def api_admin_pos_order():
@@ -3122,18 +3382,22 @@ def api_admin_stats():
     t_id = get_current_tenant_id()
     orders = Order.query.filter_by(tenant_id=t_id).all()
     today_orders_count = 0
+    cancelled_orders_count = 0
     today_revenue = 0
     cash_revenue = 0
     card_revenue = 0
+    cash_orders_count = 0
+    card_orders_count = 0
     pending_orders = 0
     dish_sales = {}
+    today_dish_sales = {}
 
     tz = timezone(timedelta(hours=5))
+    now = datetime.now(tz)
     req_date = request.args.get('date')
     if req_date:
         today_date_str = req_date
     else:
-        now = datetime.now(tz)
         today_date_str = now.strftime("%Y-%m-%d")
 
     for o in orders:
@@ -3147,14 +3411,25 @@ def api_admin_stats():
             if tashkent_dt.strftime("%Y-%m-%d") == today_date_str:
                 is_today = True
 
-        if is_today and o.status != 'Bekor qilindi':
-            today_orders_count += 1
-            amount = o.total_amount or 0
-            today_revenue += amount
-            if o.payment_method == 'Karta':
-                card_revenue += amount
+        if is_today:
+            if o.status == 'Bekor qilindi':
+                cancelled_orders_count += 1
             else:
-                cash_revenue += amount
+                today_orders_count += 1
+                amount = o.total_amount or 0
+                today_revenue += amount
+                if o.payment_method == 'Karta':
+                    card_revenue += amount
+                    card_orders_count += 1
+                else:
+                    cash_revenue += amount
+                    cash_orders_count += 1
+                for item in o.items:
+                    qty = item.quantity or 1
+                    item_rev = (item.price or 0) * qty
+                    rec = today_dish_sales.setdefault(item.name, {'name': item.name, 'qty': 0, 'revenue': 0})
+                    rec['qty'] += qty
+                    rec['revenue'] += item_rev
 
         if o.status != 'Bekor qilindi':
             for item in o.items:
@@ -3162,17 +3437,34 @@ def api_admin_stats():
 
     avg_order = int(today_revenue / today_orders_count) if today_orders_count > 0 else 0
     top_dishes = sorted([{'name': k, 'qty': v} for k, v in dish_sales.items()], key=lambda x: x['qty'], reverse=True)[:5]
+    today_top_dishes = sorted(today_dish_sales.values(), key=lambda x: (-x['qty'], -x['revenue']))[:15]
+
+    t_obj = Tenant.query.get(t_id) or Tenant.query.first()
+    restaurant_name = t_obj.name if t_obj else "City Milliy Taomlar"
+    try:
+        display_date = datetime.strptime(today_date_str, "%Y-%m-%d").strftime("%d.%m.%Y")
+    except ValueError:
+        display_date = today_date_str
 
     return jsonify({
         'success': True,
         'stats': {
             'today_revenue': today_revenue,
             'today_orders': today_orders_count,
+            'cancelled_orders': cancelled_orders_count,
+            'total_orders_all': today_orders_count + cancelled_orders_count,
             'avg_order': avg_order,
             'pending_orders': pending_orders,
             'cash_revenue': cash_revenue,
             'card_revenue': card_revenue,
-            'top_dishes': top_dishes
+            'cash_orders_count': cash_orders_count,
+            'card_orders_count': card_orders_count,
+            'top_dishes': top_dishes,
+            'today_top_dishes': today_top_dishes,
+            'date_iso': today_date_str,
+            'date_str': display_date,
+            'time_str': now.strftime("%H:%M"),
+            'restaurant_name': restaurant_name
         }
     })
 

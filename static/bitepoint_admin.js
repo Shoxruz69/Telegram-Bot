@@ -1305,6 +1305,14 @@ function renderOrdersGrid() {
             <span class="total-amount">${escapeHtml(formatPrice(order.total_amount))}</span>
           </div>
 
+          <!-- Courier Dispatch button for active orders -->
+          ${(order.status !== 'Tugatildi' && order.status !== 'Yetkazildi' && order.status !== 'Bekor qilindi') ? `
+            <button type="button" class="btn-courier-dispatch" onclick="openCourierModal(${safeOrderId})" title="Kuryerga yuborish va Yetkazilmoqda qilish">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+              <span>Kuryerga</span>
+            </button>
+          ` : ''}
+
           <!-- Telegram Share for Taxi / Courier -->
           <button class="btn-share-telegram" onclick="shareOrderToTelegram(${safeOrderId})" title="Telegram orqali ulashish (Taksi / Kuryerga)">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
@@ -1320,10 +1328,10 @@ function renderOrdersGrid() {
             </button>
             ${order.status === 'Kutilmoqda' ? `
               <button type="button" class="btn-card-primary" style="flex: 1;" onclick="quickUpdateStatus(${safeOrderId}, 'Tayyorlanmoqda')">${escapeHtml(t('pay_bills'))}</button>
-            ` : (order.status === 'Tayyorlanmoqda' || order.status === 'Tasdiqlandi') ? `
+            ` : (order.status === 'Tayyorlanmoqda' || order.status === 'Tasdiqlandi' || order.status === 'Yetkazilmoqda') ? `
               <button type="button" class="btn-card-primary btn-deliver" style="flex: 1; background: linear-gradient(135deg, #0A8A42, #066B32); border: none; color: #fff; font-weight: 700; box-shadow: 0 4px 12px rgba(6, 107, 50, 0.25); display: inline-flex; align-items: center; justify-content: center; gap: 6px;" onclick="quickUpdateStatus(${safeOrderId}, 'Tugatildi')">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
-                <span>${escapeHtml(t('deliver_order'))}</span>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span>${escapeHtml(order.status === 'Yetkazilmoqda' ? (t('complete_order') || 'Tugatish') : t('deliver_order'))}</span>
               </button>
             ` : ''}
           </div>
@@ -2962,8 +2970,98 @@ function renderStatsView() {
 }
 
 // ==========================================================================
-// SETTINGS
+// DAILY Z-REPORT THERMAL SLIP (HISOBOT)
 // ==========================================================================
+
+let currentZReportStats = null;
+
+function generateZReportHtml(stats) {
+  const s = stats || {};
+  const restName = escapeHtml(s.restaurant_name || (state.tenant && state.tenant.name) || 'City Milliy Taomlar');
+  const dateStr = escapeHtml(s.date_str || new Date().toLocaleDateString('ru-RU'));
+  const timeStr = escapeHtml(s.time_str || new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }));
+  const totalActive = Number(s.today_orders || 0);
+  const cancelledCount = Number(s.cancelled_orders || 0);
+  const cashSum = Number(s.cash_revenue || 0);
+  const cardSum = Number(s.card_revenue || 0);
+  const cashCnt = Number(s.cash_orders_count || 0);
+  const cardCnt = Number(s.card_orders_count || 0);
+  const totalRev = Number(s.today_revenue || 0);
+  const avgCheck = Number(s.avg_order || 0);
+  const topDishes = Array.isArray(s.today_top_dishes) ? s.today_top_dishes : [];
+
+  const topDishesHtml = topDishes.length > 0
+    ? topDishes.map((d, idx) => `
+        <div class="thermal-item-row customer-row">
+          <span class="thermal-item-name">${idx + 1}. ${escapeHtml(d.name)}</span>
+          <span class="thermal-item-qty">${Number(d.qty || 0)}x</span>
+          <span class="thermal-item-sum">${formatCompactNumber(d.revenue || 0)}</span>
+        </div>
+      `).join('')
+    : `<div style="text-align: center; padding: 6px 0; font-size: 10.5px;">Bugun sotuvlar qayd etilmagan</div>`;
+
+  return `
+    <div class="thermal-header-row" style="justify-content: center; text-align: center; flex-direction: column; gap: 2px;">
+      <span class="thermal-slip-title">${restName}</span>
+      <span style="font-size: 11px; font-weight: 900; letter-spacing: 0.6px;">Z-HISOBOT (KUNLIK)</span>
+    </div>
+    <div class="thermal-divider-double"></div>
+    <div class="thermal-meta">
+      <div class="z-report-kv-row"><span>Sana:</span><b>${dateStr}</b></div>
+      <div class="z-report-kv-row"><span>Vaqt:</span><b>${timeStr}</b></div>
+    </div>
+    <div class="thermal-divider"></div>
+    <div class="z-report-section-title">BUYURTMALAR</div>
+    <div class="z-report-kv-row"><span>Jami buyurtmalar:</span><b>${totalActive} ta</b></div>
+    <div class="z-report-kv-row"><span>Bekor qilinganlar:</span><b>${cancelledCount} ta</b></div>
+    <div class="thermal-divider"></div>
+    <div class="z-report-section-title">TO'LOV TURLARI</div>
+    <div class="z-report-kv-row"><span>Naqd pul (${cashCnt} ta):</span><b>${formatCompactNumber(cashSum)} so'm</b></div>
+    <div class="z-report-kv-row"><span>Karta orqali (${cardCnt} ta):</span><b>${formatCompactNumber(cardSum)} so'm</b></div>
+    <div class="thermal-divider"></div>
+    <div class="z-report-kv-row strong"><span>UMUMIY TUSHUM:</span><span>${formatCompactNumber(totalRev)} so'm</span></div>
+    <div class="z-report-kv-row"><span>O'rtacha chek:</span><b>${formatCompactNumber(avgCheck)} so'm</b></div>
+    <div class="thermal-divider"></div>
+    <div class="z-report-section-title">ENG KO'P SOTILGAN TAOMLAR</div>
+    <div class="thermal-col-head customer-cols">
+      <span class="col-name">TAOM</span>
+      <span class="col-qty">SONI</span>
+      <span class="col-sum">SUMMA</span>
+    </div>
+    <div class="thermal-items-list">
+      ${topDishesHtml}
+    </div>
+    <div class="thermal-divider-double"></div>
+    <div class="thermal-footer-note">*** Z-HISOBOT YAKUNI ***</div>
+  `;
+}
+
+async function openZReportModal() {
+  await fetchStats();
+  currentZReportStats = state.stats || {};
+  const preview = document.getElementById('z-report-preview-content');
+  const modal = document.getElementById('z-report-modal-overlay');
+  if (!preview || !modal) return;
+
+  const slipHtml = generateZReportHtml(currentZReportStats);
+  preview.innerHTML = `<div class="thermal-paper-slip font-bosma">${slipHtml}</div>`;
+  modal.classList.add('active');
+}
+
+function closeZReportModal() {
+  const modal = document.getElementById('z-report-modal-overlay');
+  if (modal) modal.classList.remove('active');
+}
+
+function printZReport() {
+  const printArea = document.getElementById('thermal-receipt-print-area');
+  if (!printArea) return;
+  const slipHtml = generateZReportHtml(currentZReportStats || state.stats || {});
+  printArea.innerHTML = `<div class="thermal-paper-slip font-bosma" style="box-shadow: none; margin: 0 auto; width: 100%;">${slipHtml}</div>`;
+  setTimeout(() => {
+    window.print();
+  }, 150);
+}
 
 async function fetchSettings() {
   try {
@@ -4292,7 +4390,96 @@ function openPosCheckoutModal() {
   }, 100);
 }
 
+let _posPhoneSearchTimer = null;
+let _posCustomerMatches = [];
+
+function hidePosCustomerDropdown() {
+  const dd = document.getElementById('pos-customer-suggestions');
+  if (dd) {
+    dd.style.display = 'none';
+    dd.innerHTML = '';
+  }
+}
+
+function handlePosPhoneSearch(rawVal) {
+  const digits = String(rawVal || '').replace(/\D/g, '');
+  if (_posPhoneSearchTimer) {
+    clearTimeout(_posPhoneSearchTimer);
+    _posPhoneSearchTimer = null;
+  }
+  if (digits.length < 3) {
+    _posCustomerMatches = [];
+    hidePosCustomerDropdown();
+    return;
+  }
+  _posPhoneSearchTimer = setTimeout(async () => {
+    try {
+      const res = await apiFetch(`/api/admin/customers/search?q=${encodeURIComponent(rawVal)}`);
+      const data = await res.json();
+      if (data.success && Array.isArray(data.customers) && data.customers.length > 0) {
+        _posCustomerMatches = data.customers;
+        renderPosCustomerDropdown(data.customers);
+      } else {
+        _posCustomerMatches = [];
+        hidePosCustomerDropdown();
+      }
+    } catch (err) {
+      if (err && err.isUnauthorized) return;
+      hidePosCustomerDropdown();
+    }
+  }, 180);
+}
+
+function renderPosCustomerDropdown(customers) {
+  const dd = document.getElementById('pos-customer-suggestions');
+  if (!dd) return;
+  if (!customers || customers.length === 0) {
+    hidePosCustomerDropdown();
+    return;
+  }
+
+  dd.innerHTML = customers.map((c, idx) => {
+    const safeName = escapeHtml(c.customer_name || 'Doimiy mijoz');
+    const safePhone = escapeHtml(c.phone || '');
+    const safeAddr = escapeHtml(c.address || '');
+    const ordersCount = Number(c.orders_count || 0);
+    return `
+      <button type="button" class="pos-customer-option" onmousedown="event.preventDefault(); selectPosCustomer(${idx})">
+        <div class="pos-cust-opt-top">
+          <span class="pos-cust-opt-name">${safeName}</span>
+          <span class="pos-cust-opt-count">${ordersCount} ta zakas</span>
+        </div>
+        <div class="pos-cust-opt-phone">${safePhone}</div>
+        ${safeAddr ? `<div class="pos-cust-opt-addr">${safeAddr}</div>` : ''}
+      </button>
+    `;
+  }).join('');
+  dd.style.display = 'flex';
+}
+
+function selectPosCustomer(idx) {
+  const customer = _posCustomerMatches[idx];
+  if (!customer) return;
+  const phoneEl = document.getElementById('pos-cust-phone');
+  const nameEl = document.getElementById('pos-cust-name');
+  const addrEl = document.getElementById('pos-cust-address');
+
+  if (phoneEl && customer.phone) phoneEl.value = customer.phone;
+  if (nameEl && customer.customer_name) nameEl.value = customer.customer_name;
+  if (addrEl && customer.address) addrEl.value = customer.address;
+
+  hidePosCustomerDropdown();
+  showToast("Doimiy mijoz ma'lumotlari to'ldirildi", "success");
+}
+
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.pos-phone-autocomplete-wrap')) {
+    hidePosCustomerDropdown();
+  }
+});
+
 function closePosCheckoutModal() {
+  hidePosCustomerDropdown();
   const modal = document.getElementById('pos-checkout-modal');
   if (modal) modal.classList.remove('active');
 }
@@ -4405,8 +4592,7 @@ function getReceiptDensityClass(itemsCount) {
 }
 
 function getSafeReceiptFont() {
-  const raw = state.receiptFont || localStorage.getItem('bitepoint_receipt_font') || 'bosma';
-  return ['bosma', 'hand', 'mono'].includes(raw) ? raw : 'bosma';
+  return 'bosma';
 }
 
 function openPrintReceiptModal(order) {
@@ -4445,30 +4631,19 @@ function openPrintReceiptModal(order) {
     </div>
   `;
 
-  // Update font switch buttons
-  ['bosma', 'hand', 'mono'].forEach(s => {
-    const btn = document.getElementById(`rf-btn-${s}`);
-    if (btn) btn.classList.toggle('active', s === curFont);
-  });
+  const bosmaBtn = document.getElementById('rf-btn-bosma');
+  if (bosmaBtn) bosmaBtn.classList.add('active');
 
   modal.classList.add('active');
 }
 
-function setReceiptFontStyle(style) {
-  state.receiptFont = style;
-  try { localStorage.setItem('bitepoint_receipt_font', style); } catch (e) {}
-
-  // Update button active state
-  ['bosma', 'hand', 'mono'].forEach(s => {
-    const btn = document.getElementById(`rf-btn-${s}`);
-    if (btn) btn.classList.toggle('active', s === style);
-  });
-
-  // Update preview slips
-  const slips = document.querySelectorAll('.thermal-paper-slip');
-  slips.forEach(slip => {
-    slip.classList.remove('font-bosma', 'font-hand', 'font-mono');
-    slip.classList.add(`font-${style}`);
+function setReceiptFontStyle() {
+  state.receiptFont = 'bosma';
+  const bosmaBtn = document.getElementById('rf-btn-bosma');
+  if (bosmaBtn) bosmaBtn.classList.add('active');
+  document.querySelectorAll('.thermal-paper-slip').forEach(slip => {
+    slip.classList.remove('font-hand', 'font-mono');
+    slip.classList.add('font-bosma');
   });
 }
 
@@ -4691,6 +4866,319 @@ Taksi / Kuryer uchun yetkazib berish ma'lumoti`;
 function shareSelectedOrderToTelegram() {
   if (!state.selectedOrder) return;
   shareOrderToTelegram(state.selectedOrder.id);
+}
+
+// ==========================================================================
+// COURIER DISPATCH MODAL ("Kuryerga") + TELEGRAM BOT & FALLBACK SHARE
+// ==========================================================================
+
+let courierModalState = {
+  orderId: null,
+  couriers: [],
+  defaultGroupChatId: '',
+  selectedTarget: 'manual' // 'courier:<id>' | 'env_group' | 'manual'
+};
+
+function parseOrderAddressDetails(order) {
+  const raw = String((order && order.address) || '').trim();
+  let customerName = '';
+  let cleanAddress = raw;
+
+  if (raw.includes('|')) {
+    const parts = raw.split('|').map(p => p.trim()).filter(Boolean);
+    const addrPieces = [];
+    parts.forEach(part => {
+      const low = part.toLowerCase();
+      if (low.startsWith('mijoz:')) {
+        const val = part.slice(part.indexOf(':') + 1).trim();
+        if (val && val.toLowerCase() !== 'mijoz') customerName = val;
+      } else if (part.startsWith('[') && part.endsWith(']')) {
+        // order type tag
+      } else if (low.startsWith('izoh:')) {
+        // comment tag
+      } else {
+        addrPieces.push(part);
+      }
+    });
+    cleanAddress = addrPieces.join(', ') || raw;
+  }
+
+  return {
+    customerName: customerName || 'Mijoz',
+    cleanAddress: cleanAddress || "Ko'rsatilmagan"
+  };
+}
+
+function buildYandexMapLink(order, cleanAddress) {
+  const lat = Number(order.latitude);
+  const lon = Number(order.longitude);
+  if (order.latitude && order.longitude && Number.isFinite(lat) && Number.isFinite(lon) && (lat !== 0 || lon !== 0)) {
+    return `https://yandex.uz/maps/?pt=${encodeURIComponent(lon)},${encodeURIComponent(lat)}&z=16&l=map`;
+  }
+  if (cleanAddress && cleanAddress !== "Ko'rsatilmagan" && !cleanAddress.toLowerCase().includes('olib ketish')) {
+    return `https://yandex.uz/maps/?text=${encodeURIComponent(cleanAddress)}`;
+  }
+  return '';
+}
+
+function buildCourierTelegramMessage(order) {
+  const restName = (state.tenant && state.tenant.name) || 'City Milliy Taomlar';
+  const orderNum = order.daily_id || order.id;
+  const { customerName, cleanAddress } = parseOrderAddressDetails(order);
+  const phone = order.user_phone || 'Kiritilmagan';
+  const yandexUrl = buildYandexMapLink(order, cleanAddress);
+
+  const itemsText = (order.items && order.items.length > 0)
+    ? order.items.map(i => {
+        const matched = state.menuItems.find(m => m.id === i.menu_item_id || m.name === i.name);
+        const dishName = matched ? getDishName(matched) : i.name;
+        return `- ${dishName} x${i.quantity} (${formatPrice(i.price * i.quantity)})`;
+      }).join('\n')
+    : "- Taomlar ko'rsatilmagan";
+
+  const paymentText = order.payment_method === 'Karta'
+    ? "Karta (To'langan)"
+    : `Naqd (${formatPrice(order.total_amount)} olinadi)`;
+
+  const mapLine = yandexUrl ? `\nYandex xarita: ${yandexUrl}` : '';
+
+  return (
+`YETKAZIB BERISH #${orderNum} (${restName})
+------------------------
+Mijoz: ${customerName}
+Telefon: ${phone}
+Manzil: ${cleanAddress}${mapLine}
+
+Taomlar:
+${itemsText}
+
+Jami summa: ${formatPrice(order.total_amount)}
+To'lov turi: ${paymentText}`
+  );
+}
+
+async function fetchCouriersList() {
+  try {
+    const res = await apiFetch('/api/admin/couriers');
+    const data = await res.json();
+    if (data.success) {
+      courierModalState.couriers = data.couriers || [];
+      courierModalState.defaultGroupChatId = data.default_group_chat_id || '';
+    }
+  } catch (err) {
+    if (err && err.isUnauthorized) return;
+    courierModalState.couriers = [];
+  }
+}
+
+async function openCourierModal(orderId) {
+  const order = state.orders.find(o => o.id === orderId);
+  if (!order) return;
+
+  courierModalState.orderId = orderId;
+  const titleEl = document.getElementById('courier-modal-title');
+  const previewEl = document.getElementById('courier-message-preview');
+  const inlineBox = document.getElementById('courier-add-inline');
+
+  if (titleEl) titleEl.textContent = `Kuryerga yuborish — #${order.daily_id || order.id}`;
+  if (previewEl) previewEl.value = buildCourierTelegramMessage(order);
+  if (inlineBox) inlineBox.style.display = 'none';
+
+  await fetchCouriersList();
+
+  if (courierModalState.couriers.length > 0) {
+    courierModalState.selectedTarget = `courier:${courierModalState.couriers[0].id}`;
+  } else if (courierModalState.defaultGroupChatId) {
+    courierModalState.selectedTarget = 'env_group';
+  } else {
+    courierModalState.selectedTarget = 'manual';
+  }
+
+  renderCourierOptions();
+  const modal = document.getElementById('courier-dispatch-modal');
+  if (modal) modal.classList.add('active');
+}
+
+function closeCourierModal() {
+  const modal = document.getElementById('courier-dispatch-modal');
+  if (modal) modal.classList.remove('active');
+  courierModalState.orderId = null;
+}
+
+function selectCourierOption(targetKey) {
+  courierModalState.selectedTarget = targetKey;
+  renderCourierOptions();
+}
+
+function renderCourierOptions() {
+  const listEl = document.getElementById('courier-select-list');
+  if (!listEl) return;
+
+  const options = [];
+  courierModalState.couriers.forEach(c => {
+    const key = `courier:${c.id}`;
+    const subParts = [];
+    if (c.phone) subParts.push(c.phone);
+    subParts.push(c.telegram_chat_id ? `Telegram ID: ${c.telegram_chat_id}` : "Chat ID yo'q (nusxalash / ulashish)");
+    options.push({
+      key,
+      name: c.name,
+      sub: subParts.join(' • '),
+      deletableId: c.id
+    });
+  });
+
+  if (courierModalState.defaultGroupChatId) {
+    options.push({
+      key: 'env_group',
+      name: 'Kuryerlar Telegram guruhi',
+      sub: `Chat ID: ${courierModalState.defaultGroupChatId}`,
+      deletableId: null
+    });
+  }
+
+  options.push({
+    key: 'manual',
+    name: "Telegram orqali ulashish (nusxalash)",
+    sub: "Xabar nusxalanadi va Telegram ulashish oynasi ochiladi",
+    deletableId: null
+  });
+
+  listEl.innerHTML = options.map(opt => {
+    const isSel = courierModalState.selectedTarget === opt.key;
+    const safeKey = escapeHtml(opt.key);
+    return `
+      <div class="courier-option-card${isSel ? ' selected' : ''}" onclick="selectCourierOption('${safeKey}')">
+        <div class="courier-option-left">
+          <span class="courier-radio-dot"></span>
+          <div>
+            <div class="courier-option-name">${escapeHtml(opt.name)}</div>
+            <div class="courier-option-sub">${escapeHtml(opt.sub)}</div>
+          </div>
+        </div>
+        ${opt.deletableId ? `
+          <button type="button" class="btn-card-secondary" style="padding: 4px 8px; color: #DC2626;" onclick="event.stopPropagation(); deleteCourierInline(${Number(opt.deletableId)})" title="O'chirish">×</button>
+        ` : ''}
+      </div>
+    `;
+  }).join('');
+}
+
+function toggleInlineAddCourier() {
+  const box = document.getElementById('courier-add-inline');
+  if (!box) return;
+  const willShow = box.style.display === 'none';
+  box.style.display = willShow ? 'flex' : 'none';
+  if (willShow) {
+    const nameEl = document.getElementById('new-courier-name');
+    if (nameEl) nameEl.focus();
+  }
+}
+
+async function saveNewCourierInline() {
+  const name = (document.getElementById('new-courier-name')?.value || '').trim();
+  const telegram_chat_id = (document.getElementById('new-courier-chat-id')?.value || '').trim();
+  const phone = (document.getElementById('new-courier-phone')?.value || '').trim();
+
+  if (!name) {
+    showToast("Kuryer yoki guruh nomini kiriting!", "error");
+    return;
+  }
+
+  try {
+    const res = await apiFetch('/api/admin/couriers/create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, phone, telegram_chat_id })
+    });
+    const data = await res.json();
+    if (data.success && data.courier) {
+      showToast("Kuryer saqlandi!", "success");
+      if (document.getElementById('new-courier-name')) document.getElementById('new-courier-name').value = '';
+      if (document.getElementById('new-courier-chat-id')) document.getElementById('new-courier-chat-id').value = '';
+      if (document.getElementById('new-courier-phone')) document.getElementById('new-courier-phone').value = '';
+      toggleInlineAddCourier();
+      await fetchCouriersList();
+      courierModalState.selectedTarget = `courier:${data.courier.id}`;
+      renderCourierOptions();
+    } else {
+      showToast(data.error || "Saqlashda xatolik", "error");
+    }
+  } catch (err) {
+    if (err && err.isUnauthorized) return;
+    showToast("Server bilan aloqa xatosi", "error");
+  }
+}
+
+async function deleteCourierInline(courierId) {
+  const ok = await showConfirmModal("Ushbu kuryerni ro'yxatdan o'chirishni tasdiqlaysizmi?");
+  if (!ok) return;
+  try {
+    const res = await apiFetch(`/api/admin/couriers/${courierId}/delete`, { method: 'POST' });
+    const data = await res.json();
+    if (data.success) {
+      await fetchCouriersList();
+      if (courierModalState.selectedTarget === `courier:${courierId}`) {
+        courierModalState.selectedTarget = courierModalState.couriers.length > 0
+          ? `courier:${courierModalState.couriers[0].id}`
+          : (courierModalState.defaultGroupChatId ? 'env_group' : 'manual');
+      }
+      renderCourierOptions();
+      showToast("Kuryer o'chirildi", "success");
+    }
+  } catch (err) {
+    if (err && err.isUnauthorized) return;
+    showToast("O'chirishda xatolik", "error");
+  }
+}
+
+async function confirmSendToCourier() {
+  const orderId = courierModalState.orderId;
+  const order = state.orders.find(o => o.id === orderId);
+  if (!order) return;
+
+  const message = (document.getElementById('courier-message-preview')?.value || '').trim() || buildCourierTelegramMessage(order);
+  const btn = document.getElementById('btn-confirm-send-courier');
+  if (btn) btn.disabled = true;
+
+  const payload = { message };
+  if (courierModalState.selectedTarget.startsWith('courier:')) {
+    payload.courier_id = parseInt(courierModalState.selectedTarget.split(':')[1], 10);
+  } else if (courierModalState.selectedTarget === 'env_group') {
+    payload.use_default_group = true;
+  }
+
+  try {
+    const res = await apiFetch(`/api/admin/orders/${orderId}/send_courier`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (data.success) {
+      if (data.sent_via_bot) {
+        showToast("Xabar Telegram bot orqali kuryerga yuborildi! Status: Yetkazilmoqda", "success");
+      } else {
+        if (navigator && navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(message).catch(() => {});
+        }
+        const { cleanAddress } = parseOrderAddressDetails(order);
+        const yandexUrl = buildYandexMapLink(order, cleanAddress);
+        const tgUrl = `https://t.me/share/url?url=${encodeURIComponent(yandexUrl || '')}&text=${encodeURIComponent(message)}`;
+        window.open(tgUrl, '_blank', 'noopener,noreferrer');
+        showToast("Xabar nusxalandi va Telegram ulashish ochildi! Status: Yetkazilmoqda", "success");
+      }
+      closeCourierModal();
+      fetchOrders(false);
+    } else {
+      showToast(data.error || "Yuborishda xatolik", "error");
+    }
+  } catch (err) {
+    if (err && err.isUnauthorized) return;
+    showToast("Server bilan aloqa xatosi", "error");
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 
 // ==========================================================================

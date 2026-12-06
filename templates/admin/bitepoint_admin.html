@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>City Milliy Taomlar — Admin Panel</title>
-  <link rel="stylesheet" href="/static/bitepoint_admin.css?v=20261207a">
+  <link rel="stylesheet" href="/static/bitepoint_admin.css?v=20261207b">
   <link rel="icon" href="/static/cafe_logo.png?v=20261205d" type="image/png">
 </head>
 <body>
@@ -439,9 +439,20 @@
 
         <!-- ================= ACCOUNTING & STATS VIEW ================= -->
         <div id="view-accounting" class="view-panel" style="display: none;">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
             <h2 style="font-size: 20px; font-weight: 700; color: var(--text-main);">Sana bo'yicha hisobot</h2>
-            <input type="date" id="accounting-date-filter" class="form-input" style="width: auto; background: var(--bg-card); color: var(--text-main); padding: 8px 12px;" onchange="loadStatsData()">
+            <div class="accounting-toolbar-actions">
+              <input type="date" id="accounting-date-filter" class="form-input" style="width: auto; background: var(--bg-card); color: var(--text-main); padding: 8px 12px;" onchange="loadStatsData()">
+              <button type="button" class="btn-z-report" id="btn-open-z-report" onclick="openZReportModal()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/>
+                  <line x1="8" y1="7" x2="16" y2="7"/>
+                  <line x1="8" y1="11" x2="16" y2="11"/>
+                  <line x1="8" y1="15" x2="13" y2="15"/>
+                </svg>
+                <span>Z-Hisobot</span>
+              </button>
+            </div>
           </div>
           <div class="stats-cards-grid">
             <div class="stat-card">
@@ -1255,7 +1266,10 @@ Quyidagi tugma orqali menyuni ochib buyurtma berishingiz mumkin:</div>
 
         <div class="form-group">
           <label class="form-label" style="font-weight: 700;">Telefon Raqami *</label>
-          <input type="tel" id="pos-cust-phone" class="form-input" required placeholder="+998901234567">
+          <div class="pos-phone-autocomplete-wrap">
+            <input type="tel" id="pos-cust-phone" class="form-input" required autocomplete="off" placeholder="+998901234567" oninput="handlePosPhoneSearch(this.value)" onfocus="handlePosPhoneSearch(this.value)">
+            <div id="pos-customer-suggestions" class="pos-customer-dropdown" style="display: none;"></div>
+          </div>
         </div>
 
         <div class="form-group">
@@ -1353,21 +1367,13 @@ Quyidagi tugma orqali menyuni ochib buyurtma berishingiz mumkin:</div>
             <span>Mijoz cheki</span>
           </button>
         </div>
-        <!-- Shrift Tanlash (Bosma / Qolda / Monospace) -->
+        <!-- Shrift (Bosma) -->
         <div class="receipt-font-selector">
           <span style="font-size: 11.5px; color: var(--text-muted); font-weight: 600;">Chek shrifti:</span>
           <div style="display: flex; gap: 6px;">
             <button type="button" class="receipt-font-btn active" id="rf-btn-bosma" onclick="setReceiptFontStyle('bosma')">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
-              <span>Bosma (Aniq)</span>
-            </button>
-            <button type="button" class="receipt-font-btn" id="rf-btn-hand" onclick="setReceiptFontStyle('hand')">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19l7-7 3 3-7 7-3-3z"></path><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path></svg>
-              <span>Qo'lda</span>
-            </button>
-            <button type="button" class="receipt-font-btn" id="rf-btn-mono" onclick="setReceiptFontStyle('mono')">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 7 4 4 20 4 20 7"></polyline><line x1="9" y1="20" x2="15" y2="20"></line><line x1="12" y1="4" x2="12" y2="20"></line></svg>
-              <span>Kassa</span>
+              <span>Bosma</span>
             </button>
           </div>
         </div>
@@ -1378,6 +1384,80 @@ Quyidagi tugma orqali menyuni ochib buyurtma berishingiz mumkin:</div>
         <div id="receipt-preview-content">
           <!-- Rendered by JS -->
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       COURIER DISPATCH MODAL ("Kuryerga")
+       ==================================================================== -->
+  <div class="modal-overlay" id="courier-dispatch-modal" onclick="if(event.target===this) closeCourierModal()">
+    <div class="modal-container" style="max-width: 520px; width: 95%; max-height: 90vh; overflow-y: auto;">
+      <div class="modal-header-bar">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+          <h3 class="modal-title" id="courier-modal-title" style="margin: 0;">Kuryerga yuborish</h3>
+        </div>
+        <button type="button" class="btn-close-modal" onclick="closeCourierModal()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+      </div>
+
+      <div style="padding: 18px 20px 22px;">
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+          <label class="form-label" style="margin: 0; font-weight: 700;">Kuryer yoki guruhni tanlang</label>
+          <button type="button" class="btn-card-secondary" style="padding: 4px 10px; font-size: 11.5px; font-weight: 700;" onclick="toggleInlineAddCourier()">+ Kuryer qo'shish</button>
+        </div>
+
+        <div id="courier-add-inline" class="courier-add-inline-box" style="display: none;">
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+            <input type="text" id="new-courier-name" class="form-input" placeholder="Ismi yoki guruh nomi">
+            <input type="text" id="new-courier-chat-id" class="form-input" placeholder="Telegram Chat ID (masalan: -100...)">
+          </div>
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <input type="tel" id="new-courier-phone" class="form-input" placeholder="Telefon (ixtiyoriy)" style="flex: 1;">
+            <button type="button" class="btn-primary" style="padding: 8px 14px; font-size: 12.5px;" onclick="saveNewCourierInline()">Saqlash</button>
+          </div>
+        </div>
+
+        <div id="courier-select-list" class="courier-select-list"></div>
+
+        <div class="form-group" style="margin-bottom: 14px;">
+          <label class="form-label" style="font-weight: 700;">Telegramga ketadigan xabar ko'rinishi</label>
+          <textarea id="courier-message-preview" class="courier-msg-preview"></textarea>
+        </div>
+
+        <div style="display: flex; gap: 10px;">
+          <button type="button" class="btn-secondary" style="flex: 1; justify-content: center; padding: 10px;" onclick="closeCourierModal()">Bekor qilish</button>
+          <button type="button" class="btn-primary" id="btn-confirm-send-courier" style="flex: 2; justify-content: center; padding: 10px 14px; font-size: 13.5px;" onclick="confirmSendToCourier()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+            <span>Yuborish va Yetkazilmoqda</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       DAILY Z-REPORT THERMAL RECEIPT MODAL (Hisobot)
+       ==================================================================== -->
+  <div class="modal-overlay" id="z-report-modal-overlay" onclick="if(event.target===this) closeZReportModal()">
+    <div class="modal-container" style="max-width: 460px; width: 95%; max-height: 92vh; display: flex; flex-direction: column;">
+      <div class="modal-header-bar">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><line x1="8" y1="7" x2="16" y2="7"/><line x1="8" y1="11" x2="16" y2="11"/><line x1="8" y1="15" x2="12" y2="15"/></svg>
+          <h3 class="modal-title" style="margin: 0;">Kunlik Z-Hisobot</h3>
+        </div>
+        <button type="button" class="btn-close-modal" onclick="closeZReportModal()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+      </div>
+
+      <div style="padding: 12px 18px; background: rgba(6, 107, 50, 0.08); border-bottom: 1px solid var(--border-subtle); display: flex; gap: 8px;">
+        <button type="button" class="btn-primary" style="width: 100%; justify-content: center; padding: 10px 14px; font-size: 13.5px;" onclick="printZReport()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+          <span>Chop etish</span>
+        </button>
+      </div>
+
+      <div style="flex: 1; overflow-y: auto; padding: 20px; background: #1C1B1E; display: flex; justify-content: center;">
+        <div id="z-report-preview-content"></div>
       </div>
     </div>
   </div>
@@ -1407,6 +1487,6 @@ Quyidagi tugma orqali menyuni ochib buyurtma berishingiz mumkin:</div>
   <!-- Toast Container -->
   <div class="toast-container" id="toast-container"></div>
 
-  <script src="/static/bitepoint_admin.js?v=20261207a"></script></script>
+  <script src="/static/bitepoint_admin.js?v=20261207b"></script></script>
 </body>
 </html>
