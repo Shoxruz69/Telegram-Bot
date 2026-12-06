@@ -1469,7 +1469,7 @@ function renderIngredientsMenuView() {
     return `
       <div class="menu-card ${!isAvail ? 'out-of-stock' : ''}">
         <div class="menu-img-wrap" style="position: relative;">
-          <img src="${imgUrl}" alt="${ing.name}" onerror="this.src='/static/uploads/menu/osh.jpg'" style="${!isAvail ? 'filter: grayscale(40%); opacity: 0.82;' : ''}">
+          <img src="${imgUrl}" alt="${ing.name}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/static/uploads/menu/toshkent_osh.jpg?v=20261206'" style="${!isAvail ? 'filter: grayscale(40%); opacity: 0.82;' : ''}">
           <span class="menu-category-tag">1 ${ing.unit || 'dona'}</span>
           ${!isAvail ? `
             <span style="position: absolute; top: 10px; right: 10px; background: #EF4444; color: #FFFFFF; font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,0.4);">Tugagan</span>
@@ -1572,7 +1572,7 @@ function renderMenuGridFiltered(catId) {
     return `
       <div class="menu-card ${!isAvail ? 'out-of-stock' : ''}">
         <div class="menu-img-wrap" style="position: relative;">
-          <img src="${dish.image_url || '/static/uploads/menu/osh.jpg'}" alt="${dName}" onerror="this.src='/static/uploads/menu/osh.jpg'" style="${!isAvail ? 'filter: grayscale(40%); opacity: 0.82;' : ''}">
+          <img src="${dish.image_url || '/static/uploads/menu/toshkent_osh.jpg?v=20261206'}" alt="${dName}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/static/uploads/menu/toshkent_osh.jpg?v=20261206'" style="${!isAvail ? 'filter: grayscale(40%); opacity: 0.82;' : ''}">
           <span class="menu-category-tag">${cName}</span>
           ${!isAvail ? `
             <span style="position: absolute; top: 10px; right: 10px; background: #EF4444; color: #FFFFFF; font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,0.4); letter-spacing: 0.5px;">Tugagan</span>
@@ -3234,7 +3234,7 @@ function renderPosBuilderGrid() {
 
     return `
       <div class="${cardClass}" id="builder-card-${ing.id}" onclick="${cardClick}">
-        <img src="${imgUrl}" class="pos-dish-img" alt="${ing.name}" onerror="this.src='/static/uploads/menu/osh.jpg'" style="${!isAvail ? 'filter: grayscale(40%); opacity: 0.82;' : ''}">
+        <img src="${imgUrl}" class="pos-dish-img" alt="${ing.name}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/static/uploads/menu/toshkent_osh.jpg?v=20261206'" style="${!isAvail ? 'filter: grayscale(40%); opacity: 0.82;' : ''}">
         ${!isAvail ? `<span class="pos-dish-soldout-tag">Tugagan</span>` : ''}
         <div class="pos-dish-body">
           <div>
@@ -3401,7 +3401,7 @@ function renderPosMenuGrid() {
 
     return `
       <div class="${cardClass}" id="pos-card-${dish.id}" onclick="${cardClick}">
-        <img src="${imgUrl}" class="pos-dish-img" alt="${dName}" onerror="this.src='/static/uploads/menu/osh.jpg'" style="${!isAvail ? 'filter: grayscale(40%); opacity: 0.82;' : ''}">
+        <img src="${imgUrl}" class="pos-dish-img" alt="${dName}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/static/uploads/menu/toshkent_osh.jpg?v=20261206'" style="${!isAvail ? 'filter: grayscale(40%); opacity: 0.82;' : ''}">
         ${!isAvail ? `<span class="pos-dish-soldout-tag">Tugagan</span>` : ''}
         <div class="pos-dish-body">
           <div>

@@ -451,12 +451,13 @@ with app.app_context():
                     db.session.commit()
                     print(f"[Tenant 1 fully updated for City Milliy Taomlar]: username=@CityMilliyTaomlari_bot")
 
-            # One-time full menu & categories sync for City Milliy Taomlar
+            # One-time full menu & categories sync (and non-destructive photo sync) for City Milliy Taomlar
             t1 = Tenant.query.get(1)
             if t1:
                 try:
                     from city_menu_data import MENU_VERSION, CATEGORIES, MENU_ITEMS, get_image_url
-                    if (t1.menu_version or 0) < MENU_VERSION:
+                    cur_ver = t1.menu_version or 0
+                    if cur_ver < 20261205:
                         print(f"[Menu Sync]: Updating Tenant 1 menu to version {MENU_VERSION} ({len(CATEGORIES)} categories, {len(MENU_ITEMS)} items)...")
                         Cart.query.filter_by(tenant_id=1).delete(synchronize_session=False)
                         Promotion.query.filter_by(tenant_id=1).update(
@@ -501,6 +502,36 @@ with app.app_context():
                         t1.menu_version = MENU_VERSION
                         db.session.commit()
                         print(f"[Menu Sync]: City Milliy Taomlar menu v{MENU_VERSION} synced successfully!")
+                    elif cur_ver < MENU_VERSION:
+                        # Non-destructive image update for all 138 City menu dishes (preserves orders, carts & custom edits)
+                        name_to_img = {n_uz: get_image_url(img_key) for (_, n_uz, _, _, _, _, _, _, img_key) in MENU_ITEMS}
+                        updated_imgs = 0
+                        for m_item in Menu.query.filter_by(tenant_id=1).all():
+                            new_url = name_to_img.get(m_item.name)
+                            if new_url:
+                                m_item.image_url = new_url
+                                updated_imgs += 1
+
+                        # Also refresh starter builder ingredient photos to exact 600x600 photos
+                        ing_photo_map = {
+                            "Guruch": "/static/uploads/menu/toshkent_osh.jpg?v=20261206",
+                            "Kotlet": "/static/uploads/menu/kotlet.jpg?v=20261206",
+                            "Tuxum": "/static/uploads/menu/tuxum.jpg?v=20261206",
+                            "Qayla (Sous)": "/static/uploads/menu/gulyash.jpg?v=20261206",
+                            "Kartoshka pyure": "/static/uploads/menu/kasha.jpg?v=20261206",
+                            "Grechka": "/static/uploads/menu/grechka_osh.jpg?v=20261206",
+                            "Makaron / Spagetti": "/static/uploads/menu/spagetti.jpg?v=20261206",
+                            "Bifshteks kotleti": "/static/uploads/menu/bifshteks.jpg?v=20261206",
+                            "Tefteli": "/static/uploads/menu/tefteli.jpg?v=20261206",
+                            "Go'sht bo'lagi": "/static/uploads/menu/qovurdoq.jpg?v=20261206",
+                        }
+                        for bi in BuilderIngredient.query.filter_by(tenant_id=1).all():
+                            if bi.name in ing_photo_map:
+                                bi.image_url = ing_photo_map[bi.name]
+
+                        t1.menu_version = MENU_VERSION
+                        db.session.commit()
+                        print(f"[Menu Image Sync]: Updated {updated_imgs} dish photos to v{MENU_VERSION} (non-destructive)!")
                 except Exception as mse:
                     print("[Menu Sync error]:", mse)
                     db.session.rollback()
@@ -511,16 +542,16 @@ with app.app_context():
         try:
             if BuilderIngredient.query.filter_by(tenant_id=1).count() == 0:
                 starter_ingredients = [
-                    ("Guruch", "qoshiq", 2000, "/static/uploads/menu/osh.jpg", 1),
-                    ("Kotlet", "dona", 12000, "/static/uploads/menu/kotlet.jpg", 2),
-                    ("Tuxum", "dona", 3000, "/static/uploads/menu/breakfast_hotdog_eggs.jpg", 3),
-                    ("Qayla (Sous)", "qoshiq", 1500, "/static/uploads/menu/befstroganov.jpg", 4),
-                    ("Kartoshka pyure", "qoshiq", 2000, "/static/uploads/menu/kotlet.jpg", 5),
-                    ("Grechka", "qoshiq", 2000, "/static/uploads/menu/grechka_spagetti.jpg", 6),
-                    ("Makaron / Spagetti", "qoshiq", 2000, "/static/uploads/menu/grechka_spagetti.jpg", 7),
-                    ("Bifshteks kotleti", "dona", 15000, "/static/uploads/menu/bifshteks.jpg", 8),
-                    ("Tefteli", "dona", 12000, "/static/uploads/menu/tefteli.jpg", 9),
-                    ("Go'sht bo'lagi", "dona", 15000, "/static/uploads/menu/qovurdoq.jpg", 10),
+                    ("Guruch", "qoshiq", 2000, "/static/uploads/menu/toshkent_osh.jpg?v=20261206", 1),
+                    ("Kotlet", "dona", 12000, "/static/uploads/menu/kotlet.jpg?v=20261206", 2),
+                    ("Tuxum", "dona", 3000, "/static/uploads/menu/tuxum.jpg?v=20261206", 3),
+                    ("Qayla (Sous)", "qoshiq", 1500, "/static/uploads/menu/gulyash.jpg?v=20261206", 4),
+                    ("Kartoshka pyure", "qoshiq", 2000, "/static/uploads/menu/kasha.jpg?v=20261206", 5),
+                    ("Grechka", "qoshiq", 2000, "/static/uploads/menu/grechka_osh.jpg?v=20261206", 6),
+                    ("Makaron / Spagetti", "qoshiq", 2000, "/static/uploads/menu/spagetti.jpg?v=20261206", 7),
+                    ("Bifshteks kotleti", "dona", 15000, "/static/uploads/menu/bifshteks.jpg?v=20261206", 8),
+                    ("Tefteli", "dona", 12000, "/static/uploads/menu/tefteli.jpg?v=20261206", 9),
+                    ("Go'sht bo'lagi", "dona", 15000, "/static/uploads/menu/qovurdoq.jpg?v=20261206", 10),
                 ]
                 for i_name, i_unit, i_price, i_img, i_sort in starter_ingredients:
                     db.session.add(BuilderIngredient(

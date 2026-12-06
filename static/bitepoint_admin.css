@@ -1770,16 +1770,22 @@ body.light-theme .btn-secondary:hover {
 
 .menu-img-wrap {
   position: relative;
-  height: 160px;
+  aspect-ratio: 4 / 3;
   width: 100%;
-  background-color: #24221A;
+  background-color: #14211A;
   overflow: hidden;
+}
+
+body.light-theme .menu-img-wrap {
+  background-color: #EDF6F0;
 }
 
 .menu-img-wrap img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center;
+  display: block;
   transition: transform 0.3s ease;
 }
 
@@ -2228,9 +2234,12 @@ body.light-theme .pos-dish-card.in-cart {
 
 .pos-dish-img {
   width: 100%;
-  height: 110px;
-  border-radius: 8px;
+  aspect-ratio: 4 / 3;
+  height: auto;
+  border-radius: 10px;
   object-fit: cover;
+  object-position: center;
+  display: block;
   background: var(--bg-input);
   pointer-events: none;
 }
