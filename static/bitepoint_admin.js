@@ -508,6 +508,8 @@ const state = {
   calcInput: '',
   audioEnabled: true,
   lastKnownOrderCount: 0,
+  ordersInitialized: false,
+  isFetchingOrders: false,
   pollTimer: null,
   expandedOrders: new Set(),
   posCart: {},              // { [key]: { dish, qty, customPrice?, isCustom? } }
@@ -564,6 +566,125 @@ function getPromoDesc(promo) {
   if (state.lang === 'ru' && promo.description_ru) return promo.description_ru;
   if (state.lang === 'en' && promo.description_en) return promo.description_en;
   return promo.description || '';
+}
+
+// ==========================================================================
+// SECURITY HELPERS (XSS ESCAPING, SAFE URLS, AUTHENTICATED API FETCH, MODAL)
+// ==========================================================================
+
+function escapeHtml(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function safeUrl(url, fallback = '') {
+  const raw = String(url || '').trim();
+  if (!raw) return fallback ? escapeHtml(fallback) : '';
+  const isSafeRelative = raw.startsWith('/') && !raw.startsWith('//');
+  const isSafeHttp = /^https?:\/\//i.test(raw);
+  if (!isSafeRelative && !isSafeHttp) {
+    return fallback ? escapeHtml(fallback) : '';
+  }
+  return escapeHtml(raw);
+}
+
+function safeTel(phone) {
+  return escapeHtml(String(phone || '').replace(/[^0-9+\-()\s]/g, ''));
+}
+
+async function apiFetch(url, options = {}) {
+  const res = await fetch(url, options);
+  if (res.status === 401) {
+    if (state.pollTimer) {
+      clearInterval(state.pollTimer);
+      state.pollTimer = null;
+    }
+    const nextPath = encodeURIComponent(window.location.pathname + window.location.search);
+    window.location.href = `/login?next=${nextPath}`;
+    const err = new Error('Unauthorized');
+    err.isUnauthorized = true;
+    throw err;
+  }
+  return res;
+}
+
+function showConfirmModal(message, options = {}) {
+  return new Promise((resolve) => {
+    const modal = document.getElementById('app-confirm-modal');
+    const titleEl = document.getElementById('confirm-modal-title');
+    const msgEl = document.getElementById('confirm-modal-message');
+    const okBtn = document.getElementById('confirm-modal-ok');
+    const cancelBtn = document.getElementById('confirm-modal-cancel');
+
+    if (!modal || !okBtn || !cancelBtn || !msgEl) {
+      resolve(false);
+      return;
+    }
+
+    const defaultTitle = state.lang === 'ru' ? 'Подтверждение' : state.lang === 'en' ? 'Confirmation' : 'Tasdiqlash';
+    const defaultOk = state.lang === 'ru' ? 'Подтвердить' : state.lang === 'en' ? 'Confirm' : 'Tasdiqlash';
+    const defaultCancel = state.lang === 'ru' ? 'Отмена' : state.lang === 'en' ? 'Cancel' : 'Bekor qilish';
+
+    if (titleEl) titleEl.textContent = options.title || defaultTitle;
+    msgEl.textContent = String(message || '');
+    okBtn.textContent = options.confirmText || defaultOk;
+    cancelBtn.textContent = options.cancelText || defaultCancel;
+
+    let settled = false;
+    const cleanup = (result) => {
+      if (settled) return;
+      settled = true;
+      modal.classList.remove('active');
+      okBtn.removeEventListener('click', onOk);
+      cancelBtn.removeEventListener('click', onCancel);
+      modal.removeEventListener('click', onBackdrop);
+      document.removeEventListener('keydown', onKeyDown);
+      resolve(result);
+    };
+
+    const onOk = () => cleanup(true);
+    const onCancel = () => cleanup(false);
+    const onBackdrop = (e) => {
+      if (e.target === modal) cleanup(false);
+    };
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') cleanup(false);
+    };
+
+    okBtn.addEventListener('click', onOk);
+    cancelBtn.addEventListener('click', onCancel);
+    modal.addEventListener('click', onBackdrop);
+    document.addEventListener('keydown', onKeyDown);
+
+    modal.classList.add('active');
+    setTimeout(() => okBtn.focus(), 50);
+  });
+}
+
+async function translateViaBackend(text) {
+  if (!text || !text.trim()) return { ru: '', en: '' };
+  try {
+    const res = await apiFetch('/api/admin/translate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: text.trim() })
+    });
+    const data = await res.json();
+    if (data.success && data.translations) {
+      return {
+        ru: data.translations.ru || '',
+        en: data.translations.en || ''
+      };
+    }
+  } catch (err) {
+    if (err && err.isUnauthorized) throw err;
+  }
+  return { ru: '', en: '' };
 }
 
 // Theme Handling
@@ -666,7 +787,7 @@ function showToast(message, type = 'success') {
   toast.className = `toast ${type}`;
   toast.innerHTML = `
     <span style="display: flex; align-items: center;">${iconSvg}</span>
-    <span>${message}</span>
+    <span>${escapeHtml(message)}</span>
   `;
 
   container.appendChild(toast);
@@ -755,7 +876,7 @@ function applyTranslationsToStaticElements() {
 
 async function fetchAdminMe() {
   try {
-    const res = await fetch('/api/admin/me');
+    const res = await apiFetch('/api/admin/me');
     const data = await res.json();
     if (data.success && data.tenant) {
       state.tenant = data.tenant;
@@ -771,6 +892,7 @@ async function fetchAdminMe() {
       document.title = `${data.tenant.name} — Admin Panel`;
     }
   } catch (e) {
+    if (e && e.isUnauthorized) return;
     console.error('Error fetching admin me:', e);
   }
 }
@@ -800,11 +922,9 @@ document.addEventListener('DOMContentLoaded', () => {
   fetchMenuAndCategories();
   fetchSettings();
 
-  // Start real-time polling every 4 seconds
+  // Start real-time background polling every 4 seconds across all tabs
   state.pollTimer = setInterval(() => {
-    if (state.currentTab === 'orders') {
-      fetchOrders(false);
-    }
+    fetchOrders(false);
   }, 4000);
 });
 
@@ -841,6 +961,7 @@ function switchTab(tab) {
     titleEl.textContent = t('orders');
     filterTabs.style.display = 'flex';
     actionBtn.style.display = 'none';
+    renderOrdersGrid();
     fetchOrders(false);
   } else if (tab === 'pos') {
     titleEl.textContent = t('pos_title');
@@ -937,28 +1058,36 @@ function initAudioToggle() {
 // ==========================================================================
 
 async function fetchOrders(isFirstLoad = false) {
+  if (state.isFetchingOrders) return;
+  state.isFetchingOrders = true;
   try {
-    const res = await fetch('/api/admin/orders');
+    const res = await apiFetch('/api/admin/orders');
     const data = await res.json();
     if (data.success) {
       const oldOrdersMap = new Map(state.orders.map(o => [o.id, o]));
       const newOrders = data.orders || [];
+      const incomingOrders = newOrders.filter(o => !oldOrdersMap.has(o.id));
 
-      // Detect new incoming orders for sound chime and notification
-      if (!isFirstLoad && newOrders.length > state.orders.length) {
-        const latestNewOrder = newOrders[0];
-        if (latestNewOrder && (!oldOrdersMap.has(latestNewOrder.id) || latestNewOrder.status === 'Kutilmoqda')) {
-          playChimeSound();
-          showToast(`${t('new_order_toast')} #${latestNewOrder.id} (${formatPrice(latestNewOrder.total_amount)})`, 'success');
-        }
+      // Detect new incoming orders across all tabs for sound chime and toast notification
+      if (!isFirstLoad && state.ordersInitialized && incomingOrders.length > 0) {
+        const latestNewOrder = incomingOrders[0];
+        playChimeSound();
+        const extraSuffix = incomingOrders.length > 1 ? ` (+${incomingOrders.length - 1})` : '';
+        showToast(`${t('new_order_toast')} #${latestNewOrder.id}${extraSuffix} (${formatPrice(latestNewOrder.total_amount)})`, 'success');
       }
 
       state.orders = newOrders;
+      state.ordersInitialized = true;
       updateOrderCounts();
-      renderOrdersGrid();
+      if (isFirstLoad || state.currentTab === 'orders') {
+        renderOrdersGrid();
+      }
     }
   } catch (err) {
+    if (err && err.isUnauthorized) return;
     console.error("Error fetching orders:", err);
+  } finally {
+    state.isFetchingOrders = false;
   }
 }
 
@@ -991,8 +1120,9 @@ function updateOrderCounts() {
   if (countCancelled) countCancelled.textContent = counts.cancelled;
 
   if (navOrdersBadge) {
-    if (pendingCount > 0) {
-      navOrdersBadge.textContent = pendingCount;
+    const activeBadgeCount = counts.process;
+    if (activeBadgeCount > 0) {
+      navOrdersBadge.textContent = activeBadgeCount;
       navOrdersBadge.style.display = 'inline-block';
     } else {
       navOrdersBadge.style.display = 'none';
@@ -1088,50 +1218,54 @@ function renderOrdersGrid() {
     const remainingCount = (order.items || []).length - 3;
     const isCard = order.payment_method === 'Karta';
     const paymentText = isCard ? t('card') : t('cash');
+    const safeOrderId = Number(order.id);
+    const safeCustomer = escapeHtml(order.user_phone || 'Mijoz');
+    const safeAddressFull = escapeHtml(order.address || '');
+    const safeAddressShort = escapeHtml((order.address || '').length > 25 ? order.address.substring(0, 25) + '...' : (order.address || ''));
 
     return `
-      <div class="order-card ${order.status === 'Kutilmoqda' ? 'new-order-highlight' : ''}" id="order-card-${order.id}">
+      <div class="order-card ${order.status === 'Kutilmoqda' ? 'new-order-highlight' : ''}" id="order-card-${safeOrderId}">
         <div>
           <!-- Header -->
           <div class="card-header">
             <div class="customer-group">
-              <div class="table-badge ${badge.colorClass}">${badge.text}</div>
+              <div class="table-badge ${escapeHtml(badge.colorClass)}">${escapeHtml(badge.text)}</div>
               <div class="customer-meta">
-                <div class="customer-name">${order.user_phone || 'Mijoz'}</div>
-                <div class="order-type-sub">${t('order')} #${order.id} • ${badge.subtext}</div>
+                <div class="customer-name">${safeCustomer}</div>
+                <div class="order-type-sub">${escapeHtml(t('order'))} #${safeOrderId} • ${escapeHtml(badge.subtext)}</div>
               </div>
             </div>
-            <div class="status-pill ${statusInfo.cls}">
+            <div class="status-pill ${escapeHtml(statusInfo.cls)}">
               <span class="dot"></span>
-              <span>${statusInfo.dotText}</span>
+              <span>${escapeHtml(statusInfo.dotText)}</span>
             </div>
           </div>
 
           <!-- Time & Date -->
           <div class="card-time-row" style="margin-top: 12px;">
-            <span>${order.created_date || 'Bugun'}</span>
-            <span>${order.created_time || '18:00'}</span>
+            <span>${escapeHtml(order.created_date || 'Bugun')}</span>
+            <span>${escapeHtml(order.created_time || '18:00')}</span>
           </div>
 
           <!-- Items Table -->
           <div class="items-list-container" style="margin-top: 10px;">
             <div class="items-header">
-              <span>${t('dishes_col')}</span>
-              <span style="text-align: center;">${t('qty_col')}</span>
-              <span style="text-align: right;">${t('price_col')}</span>
+              <span>${escapeHtml(t('dishes_col'))}</span>
+              <span style="text-align: center;">${escapeHtml(t('qty_col'))}</span>
+              <span style="text-align: right;">${escapeHtml(t('price_col'))}</span>
             </div>
             ${displayItems.map(item => {
               const matched = state.menuItems.find(m => m.id === item.menu_item_id || m.name === item.name);
-              const displayName = matched ? getDishName(matched) : item.name;
+              const displayName = escapeHtml(matched ? getDishName(matched) : item.name);
               return `
               <div class="item-row">
                 <span class="item-name" title="${displayName}">${displayName}</span>
-                <span class="item-qty">${item.quantity}</span>
-                <span class="item-price">${formatPrice(item.price * item.quantity)}</span>
+                <span class="item-qty">${escapeHtml(item.quantity)}</span>
+                <span class="item-price">${escapeHtml(formatPrice(item.price * item.quantity))}</span>
               </div>
             `;}).join('')}
             ${hasMore ? `
-              <button class="more-items-btn" onclick="toggleExpandOrder(${order.id})">+${remainingCount} ${t('more_items')}</button>
+              <button class="more-items-btn" onclick="toggleExpandOrder(${safeOrderId})">+${remainingCount} ${escapeHtml(t('more_items'))}</button>
             ` : ''}
           </div>
 
@@ -1141,24 +1275,24 @@ function renderOrdersGrid() {
               ${isCard 
                 ? `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>`
                 : `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/></svg>`}
-              <span>${paymentText}</span>
+              <span>${escapeHtml(paymentText)}</span>
             </span>
             ${order.promocode ? `
               <span class="card-info-tag" style="background: rgba(16, 185, 129, 0.15); border-color: #10B981; color: #10B981; font-weight: 700;">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z"/></svg>
-                <span>${order.promocode}</span>
+                <span>${escapeHtml(order.promocode)}</span>
               </span>
             ` : ''}
             ${order.receipt_image ? `
-              <span class="card-info-tag receipt-attached" onclick="openReceiptModal('/static/uploads/receipts/${order.receipt_image}')">
+              <span class="card-info-tag receipt-attached" onclick="openReceiptModalByOrder(${safeOrderId})">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
-                <span>${t('receipt_attached')}</span>
+                <span>${escapeHtml(t('receipt_attached'))}</span>
               </span>
             ` : ''}
             ${order.address ? `
-              <span class="card-info-tag" title="${order.address}">
+              <span class="card-info-tag" title="${safeAddressFull}">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-                <span>${order.address.length > 25 ? order.address.substring(0, 25) + '...' : order.address}</span>
+                <span>${safeAddressShort}</span>
               </span>
             ` : ''}
           </div>
@@ -1167,29 +1301,29 @@ function renderOrdersGrid() {
         <!-- Footer / Total & Actions -->
         <div class="card-footer-box">
           <div class="total-row">
-            <span class="total-label">${t('total_lbl')}</span>
-            <span class="total-amount">${formatPrice(order.total_amount)}</span>
+            <span class="total-label">${escapeHtml(t('total_lbl'))}</span>
+            <span class="total-amount">${escapeHtml(formatPrice(order.total_amount))}</span>
           </div>
 
           <!-- Telegram Share for Taxi / Courier -->
-          <button class="btn-share-telegram" onclick="shareOrderToTelegram(${order.id})" title="Telegram orqali ulashish (Taksi / Kuryerga)">
+          <button class="btn-share-telegram" onclick="shareOrderToTelegram(${safeOrderId})" title="Telegram orqali ulashish (Taksi / Kuryerga)">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
               <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69a.2.2 0 00-.05-.18c-.06-.05-.14-.03-.21-.02-.09.02-1.49.95-4.22 2.79-.4.27-.76.41-1.08.4-.36-.01-1.04-.2-1.55-.37-.63-.2-1.12-.31-1.08-.66.02-.18.27-.36.75-.55 2.92-1.27 4.86-2.11 5.83-2.51 2.78-1.16 3.35-1.36 3.73-1.36.08 0 .27.02.39.12.1.08.13.19.14.27-.01.06.01.24 0 .36z"/>
             </svg>
-            <span>${t('share_telegram') || 'Telegramda ulashish (Taksi / Kuryer)'}</span>
+            <span>${escapeHtml(t('share_telegram') || 'Telegramda ulashish (Taksi / Kuryer)')}</span>
           </button>
 
           <div class="card-actions-row">
-            <button type="button" class="btn-card-secondary" style="flex: 1;" onclick="openOrderDetailsModal(${order.id})">${t('see_details')}</button>
-            <button type="button" class="btn-card-secondary" style="padding: 6px 10px; display: inline-flex; align-items: center; justify-content: center;" onclick="printOrderReceipt(${order.id})" title="Chek chiqarish (Printer)">
+            <button type="button" class="btn-card-secondary" style="flex: 1;" onclick="openOrderDetailsModal(${safeOrderId})">${escapeHtml(t('see_details'))}</button>
+            <button type="button" class="btn-card-secondary" style="padding: 6px 10px; display: inline-flex; align-items: center; justify-content: center;" onclick="printOrderReceipt(${safeOrderId})" title="Chek chiqarish (Printer)">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
             </button>
             ${order.status === 'Kutilmoqda' ? `
-              <button type="button" class="btn-card-primary" style="flex: 1;" onclick="quickUpdateStatus(${order.id}, 'Tayyorlanmoqda')">${t('pay_bills')}</button>
+              <button type="button" class="btn-card-primary" style="flex: 1;" onclick="quickUpdateStatus(${safeOrderId}, 'Tayyorlanmoqda')">${escapeHtml(t('pay_bills'))}</button>
             ` : (order.status === 'Tayyorlanmoqda' || order.status === 'Tasdiqlandi') ? `
-              <button type="button" class="btn-card-primary btn-deliver" style="flex: 1; background: linear-gradient(135deg, #0A8A42, #066B32); border: none; color: #fff; font-weight: 700; box-shadow: 0 4px 12px rgba(6, 107, 50, 0.25); display: inline-flex; align-items: center; justify-content: center; gap: 6px;" onclick="quickUpdateStatus(${order.id}, 'Tugatildi')">
+              <button type="button" class="btn-card-primary btn-deliver" style="flex: 1; background: linear-gradient(135deg, #0A8A42, #066B32); border: none; color: #fff; font-weight: 700; box-shadow: 0 4px 12px rgba(6, 107, 50, 0.25); display: inline-flex; align-items: center; justify-content: center; gap: 6px;" onclick="quickUpdateStatus(${safeOrderId}, 'Tugatildi')">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
-                <span>${t('deliver_order')}</span>
+                <span>${escapeHtml(t('deliver_order'))}</span>
               </button>
             ` : ''}
           </div>
@@ -1210,7 +1344,7 @@ function toggleExpandOrder(orderId) {
 
 async function quickUpdateStatus(orderId, newStatus) {
   try {
-    const res = await fetch(`/api/admin/orders/${orderId}/status`, {
+    const res = await apiFetch(`/api/admin/orders/${orderId}/status`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: newStatus })
@@ -1223,6 +1357,7 @@ async function quickUpdateStatus(orderId, newStatus) {
       showToast(data.error || "Error updating status", "error");
     }
   } catch (err) {
+    if (err && err.isUnauthorized) return;
     showToast("Server connection error", "error");
   }
 }
@@ -1254,25 +1389,30 @@ function openOrderDetailsModal(orderId) {
     modalBadge.className = `table-badge ${badge.colorClass}`;
     modalBadge.textContent = badge.text;
   }
+  const safeOrderId = Number(order.id);
+  const safeLat = Number(order.latitude);
+  const safeLng = Number(order.longitude);
+  const hasCoords = order.latitude && order.longitude && Number.isFinite(safeLat) && Number.isFinite(safeLng) && (safeLat !== 0 || safeLng !== 0);
+
   if (modalCustomerName) modalCustomerName.textContent = order.user_phone || 'Mijoz';
-  if (modalCustomerPhone) modalCustomerPhone.innerHTML = `<a href="tel:${order.user_phone}" style="color: inherit; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg> <span>${order.user_phone || 'N/A'}</span></a>`;
-  const promoStr = order.promocode ? ` • <span style="color: #10B981; font-weight: 700;">${order.promocode}</span>` : '';
-  if (modalOrderType) modalOrderType.innerHTML = `${t('order')} #${order.id} (${order.payment_method === 'Karta' ? t('card') : t('cash')})${promoStr}`;
+  if (modalCustomerPhone) modalCustomerPhone.innerHTML = `<a href="tel:${safeTel(order.user_phone)}" style="color: inherit; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg> <span>${escapeHtml(order.user_phone || 'N/A')}</span></a>`;
+  const promoStr = order.promocode ? ` • <span style="color: #10B981; font-weight: 700;">${escapeHtml(order.promocode)}</span>` : '';
+  if (modalOrderType) modalOrderType.innerHTML = `${escapeHtml(t('order'))} #${safeOrderId} (${escapeHtml(order.payment_method === 'Karta' ? t('card') : t('cash'))})${promoStr}`;
   if (modalAddress) {
-    modalAddress.innerHTML = `<div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg> <strong>${t('address_lbl')}</strong> <span>${order.address || t('not_specified')}</span>` +
-      (order.latitude && order.longitude ? `<a href="https://maps.google.com/?q=${order.latitude},${order.longitude}" target="_blank" style="color: #0284C7; margin-left: 8px; display: inline-flex; align-items: center; gap: 3px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg> ${t('view_map')}</a>` : '') + `</div>`;
+    modalAddress.innerHTML = `<div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg> <strong>${escapeHtml(t('address_lbl'))}</strong> <span>${escapeHtml(order.address || t('not_specified'))}</span>` +
+      (hasCoords ? `<a href="https://maps.google.com/?q=${encodeURIComponent(safeLat)},${encodeURIComponent(safeLng)}" target="_blank" rel="noopener noreferrer" style="color: #0284C7; margin-left: 8px; display: inline-flex; align-items: center; gap: 3px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg> ${escapeHtml(t('view_map'))}</a>` : '') + `</div>`;
   }
 
   // Items
   if (modalItemsTable) {
     modalItemsTable.innerHTML = (order.items || []).map(item => {
       const matched = state.menuItems.find(m => m.id === item.menu_item_id || m.name === item.name);
-      const displayName = matched ? getDishName(matched) : item.name;
+      const displayName = escapeHtml(matched ? getDishName(matched) : item.name);
       return `
       <tr>
         <td style="font-weight: 600;">${displayName}</td>
-        <td style="text-align: center; color: var(--text-muted);">${item.quantity}x</td>
-        <td style="text-align: right; font-weight: 700;">${formatPrice(item.price * item.quantity)}</td>
+        <td style="text-align: center; color: var(--text-muted);">${escapeHtml(item.quantity)}x</td>
+        <td style="text-align: right; font-weight: 700;">${escapeHtml(formatPrice(item.price * item.quantity))}</td>
       </tr>
     `;}).join('');
   }
@@ -1286,8 +1426,8 @@ function openOrderDetailsModal(orderId) {
       modalReceiptBox.style.display = 'block';
       modalReceiptBox.innerHTML = `
         <div style="background: rgba(6, 107, 50, 0.1); border: 1px solid var(--border-gold); padding: 12px; border-radius: 10px; display: flex; align-items: center; justify-content: space-between;">
-          <span style="font-size: 13px; font-weight: 700; color: var(--gold-primary);">${t('modal_card_receipt_alert')}</span>
-          <button style="padding: 6px 14px; background: #066B32; color: #FFFFFF; border: none; border-radius: 8px; font-weight: bold; cursor: pointer;" onclick="openReceiptModal('/static/uploads/receipts/${order.receipt_image}')">${t('modal_view_receipt')}</button>
+          <span style="font-size: 13px; font-weight: 700; color: var(--gold-primary);">${escapeHtml(t('modal_card_receipt_alert'))}</span>
+          <button style="padding: 6px 14px; background: #066B32; color: #FFFFFF; border: none; border-radius: 8px; font-weight: bold; cursor: pointer;" onclick="openReceiptModalByOrder(${safeOrderId})">${escapeHtml(t('modal_view_receipt'))}</button>
         </div>
       `;
     } else {
@@ -1358,19 +1498,29 @@ async function deliverOrderAndClose() {
 
 async function cancelOrderFromModal() {
   if (!state.selectedOrder) return;
-  if (!confirm(t('order_cancelled_confirm'))) return;
+  const ok = await showConfirmModal(t('order_cancelled_confirm'));
+  if (!ok) return;
   const orderId = state.selectedOrder.id;
   await quickUpdateStatus(orderId, 'Bekor qilindi');
   closeOrderDetailsModal();
 }
 
 // Receipt Image Modal
+function openReceiptModalByOrder(orderId) {
+  const order = state.orders.find(o => o.id === orderId);
+  if (!order || !order.receipt_image) return;
+  openReceiptModal(`/static/uploads/receipts/${encodeURIComponent(order.receipt_image)}`);
+}
+
 function openReceiptModal(imageUrl) {
   const modal = document.getElementById('receipt-view-modal');
   const img = document.getElementById('receipt-full-image');
   if (modal && img) {
-    img.src = imageUrl;
-    modal.classList.add('active');
+    const raw = String(imageUrl || '').trim();
+    if (raw.startsWith('/') && !raw.startsWith('//') || /^https?:\/\//i.test(raw)) {
+      img.src = raw;
+      modal.classList.add('active');
+    }
   }
 }
 
@@ -1386,9 +1536,9 @@ function closeReceiptModal() {
 async function fetchMenuAndCategories() {
   try {
     const [resMenu, resCat, resIng] = await Promise.all([
-      fetch('/api/admin/menu'),
-      fetch('/api/admin/categories'),
-      fetch('/api/admin/ingredients')
+      apiFetch('/api/admin/menu'),
+      apiFetch('/api/admin/categories'),
+      apiFetch('/api/admin/ingredients')
     ]);
     const menuData = await resMenu.json();
     const catData = await resCat.json();
@@ -1398,18 +1548,20 @@ async function fetchMenuAndCategories() {
     if (catData.success) state.categories = catData.categories || [];
     if (ingData.success) state.builderIngredients = ingData.ingredients || [];
   } catch (err) {
+    if (err && err.isUnauthorized) return;
     console.error("Error fetching menu/categories:", err);
   }
 }
 
 async function fetchBuilderIngredients() {
   try {
-    const res = await fetch('/api/admin/ingredients');
+    const res = await apiFetch('/api/admin/ingredients');
     const data = await res.json();
     if (data.success) {
       state.builderIngredients = data.ingredients || [];
     }
   } catch (err) {
+    if (err && err.isUnauthorized) return;
     console.error("Error fetching builder ingredients:", err);
   }
 }
@@ -1465,40 +1617,43 @@ function renderIngredientsMenuView() {
 
   container.innerHTML = items.map(ing => {
     const isAvail = ing.is_available !== false;
-    const imgUrl = ing.image_url || '/static/uploads/menu/osh.jpg';
+    const imgUrl = safeUrl(ing.image_url, '/static/uploads/menu/osh.jpg');
+    const safeName = escapeHtml(ing.name);
+    const safeUnit = escapeHtml(ing.unit || 'dona');
+    const safeIngId = Number(ing.id);
     return `
       <div class="menu-card ${!isAvail ? 'out-of-stock' : ''}">
         <div class="menu-img-wrap" style="position: relative;">
-          <img src="${imgUrl}" alt="${ing.name}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/static/uploads/menu/toshkent_osh.jpg?v=20261206'" style="${!isAvail ? 'filter: grayscale(40%); opacity: 0.82;' : ''}">
-          <span class="menu-category-tag">1 ${ing.unit || 'dona'}</span>
+          <img src="${imgUrl}" alt="${safeName}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/static/uploads/menu/toshkent_osh.jpg?v=20261206'" style="${!isAvail ? 'filter: grayscale(40%); opacity: 0.82;' : ''}">
+          <span class="menu-category-tag">1 ${safeUnit}</span>
           ${!isAvail ? `
             <span style="position: absolute; top: 10px; right: 10px; background: #EF4444; color: #FFFFFF; font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,0.4);">Tugagan</span>
           ` : ''}
         </div>
         <div class="menu-body">
           <div>
-            <h4 class="menu-name" style="${!isAvail ? 'color: var(--text-muted);' : ''}">${ing.name}</h4>
-            <p class="menu-desc">Ovqat yig'ish uchun • O'lchov: <b>1 ${ing.unit || 'dona'}</b></p>
+            <h4 class="menu-name" style="${!isAvail ? 'color: var(--text-muted);' : ''}">${safeName}</h4>
+            <p class="menu-desc">Ovqat yig'ish uchun • O'lchov: <b>1 ${safeUnit}</b></p>
           </div>
           <div>
             <div class="menu-prices-row">
-              <span class="price-current">${formatPrice(ing.price)} <small style="font-weight: 600; opacity: 0.75;">/ ${ing.unit || 'dona'}</small></span>
+              <span class="price-current">${escapeHtml(formatPrice(ing.price))} <small style="font-weight: 600; opacity: 0.75;">/ ${safeUnit}</small></span>
             </div>
             <div class="menu-card-actions" style="gap: 6px;">
-              <button class="btn-card-secondary" style="flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 7px 8px;" onclick="openIngredientEditModal(${ing.id})">
+              <button class="btn-card-secondary" style="flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 7px 8px;" onclick="openIngredientEditModal(${safeIngId})">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                <span>${t('edit_btn')}</span>
+                <span>${escapeHtml(t('edit_btn'))}</span>
               </button>
               ${isAvail ? `
-                <button class="btn-card-secondary" style="background: rgba(239, 68, 68, 0.1); color: #EF4444; border-color: rgba(239, 68, 68, 0.35); font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 7px 10px;" onclick="toggleIngredientAvailability(${ing.id})">
+                <button class="btn-card-secondary" style="background: rgba(239, 68, 68, 0.1); color: #EF4444; border-color: rgba(239, 68, 68, 0.35); font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 7px 10px;" onclick="toggleIngredientAvailability(${safeIngId})">
                   <span>Tugadi</span>
                 </button>
               ` : `
-                <button class="btn-card-secondary" style="background: rgba(16, 185, 129, 0.15); color: #10B981; border-color: rgba(16, 185, 129, 0.4); font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 7px 10px;" onclick="toggleIngredientAvailability(${ing.id})">
+                <button class="btn-card-secondary" style="background: rgba(16, 185, 129, 0.15); color: #10B981; border-color: rgba(16, 185, 129, 0.4); font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 7px 10px;" onclick="toggleIngredientAvailability(${safeIngId})">
                   <span>Bor</span>
                 </button>
               `}
-              <button class="btn-card-secondary" style="color: #DC2626; display: inline-flex; align-items: center; justify-content: center; padding: 6px 10px;" onclick="deleteIngredient(${ing.id})" title="${t('delete_btn')}">
+              <button class="btn-card-secondary" style="color: #DC2626; display: inline-flex; align-items: center; justify-content: center; padding: 6px 10px;" onclick="deleteIngredient(${safeIngId})" title="${escapeHtml(t('delete_btn'))}">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
               </button>
             </div>
@@ -1518,9 +1673,9 @@ function renderMenuView() {
   if (catFilterContainer) {
     const activeCat = state.menuSelectedCat;
     catFilterContainer.innerHTML = `
-      <button type="button" class="tab-btn ${activeCat === null ? 'active' : ''}" onclick="filterMenuByCategory(null, this)">${t('all_categories')}</button>
+      <button type="button" class="tab-btn ${activeCat === null ? 'active' : ''}" onclick="filterMenuByCategory(null, this)">${escapeHtml(t('all_categories'))}</button>
       ${state.categories.map(c => `
-        <button type="button" class="tab-btn ${activeCat === c.id ? 'active' : ''}" onclick="filterMenuByCategory(${c.id}, this)">${getCategoryName(c)}</button>
+        <button type="button" class="tab-btn ${activeCat === c.id ? 'active' : ''}" onclick="filterMenuByCategory(${Number(c.id)}, this)">${escapeHtml(getCategoryName(c))}</button>
       `).join('')}
     `;
   }
@@ -1565,14 +1720,16 @@ function renderMenuGridFiltered(catId) {
 
   container.innerHTML = items.map(dish => {
     const cat = state.categories.find(c => c.id === dish.category_id);
-    const dName = getDishName(dish);
-    const dDesc = getDishDesc(dish);
-    const cName = cat ? getCategoryName(cat) : 'Umumiy';
+    const dName = escapeHtml(getDishName(dish));
+    const dDesc = escapeHtml(getDishDesc(dish) || '');
+    const cName = escapeHtml(cat ? getCategoryName(cat) : 'Umumiy');
+    const imgUrl = safeUrl(dish.image_url, '/static/uploads/menu/toshkent_osh.jpg?v=20261206');
     const isAvail = dish.is_available !== false;
+    const safeDishId = Number(dish.id);
     return `
       <div class="menu-card ${!isAvail ? 'out-of-stock' : ''}">
         <div class="menu-img-wrap" style="position: relative;">
-          <img src="${dish.image_url || '/static/uploads/menu/toshkent_osh.jpg?v=20261206'}" alt="${dName}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/static/uploads/menu/toshkent_osh.jpg?v=20261206'" style="${!isAvail ? 'filter: grayscale(40%); opacity: 0.82;' : ''}">
+          <img src="${imgUrl}" alt="${dName}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/static/uploads/menu/toshkent_osh.jpg?v=20261206'" style="${!isAvail ? 'filter: grayscale(40%); opacity: 0.82;' : ''}">
           <span class="menu-category-tag">${cName}</span>
           ${!isAvail ? `
             <span style="position: absolute; top: 10px; right: 10px; background: #EF4444; color: #FFFFFF; font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,0.4); letter-spacing: 0.5px;">Tugagan</span>
@@ -1581,31 +1738,31 @@ function renderMenuGridFiltered(catId) {
         <div class="menu-body">
           <div>
             <h4 class="menu-name" style="${!isAvail ? 'color: var(--text-muted);' : ''}">${dName}</h4>
-            <p class="menu-desc">${dDesc || ''}</p>
+            <p class="menu-desc">${dDesc}</p>
           </div>
           <div>
-            ${dish.calories && dish.calories > 0 ? `<div style="margin-bottom: 6px;"><span style="display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: #F59E0B; background: rgba(245, 158, 11, 0.12); padding: 2px 7px; border-radius: 6px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="2"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg> ${dish.calories} kkal</span></div>` : ''}
+            ${dish.calories && dish.calories > 0 ? `<div style="margin-bottom: 6px;"><span style="display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: #F59E0B; background: rgba(245, 158, 11, 0.12); padding: 2px 7px; border-radius: 6px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="2"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg> ${Number(dish.calories)} kkal</span></div>` : ''}
             <div class="menu-prices-row">
-              <span class="price-current">${formatPrice(dish.price)}</span>
-              ${dish.old_price && dish.old_price > 0 ? `<span class="price-old">${formatPrice(dish.old_price)}</span>` : ''}
+              <span class="price-current">${escapeHtml(formatPrice(dish.price))}</span>
+              ${dish.old_price && dish.old_price > 0 ? `<span class="price-old">${escapeHtml(formatPrice(dish.old_price))}</span>` : ''}
             </div>
             <div class="menu-card-actions" style="gap: 6px;">
-              <button class="btn-card-secondary" style="flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 7px 8px;" onclick="openDishModal(${dish.id})">
+              <button class="btn-card-secondary" style="flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 7px 8px;" onclick="openDishModal(${safeDishId})">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                <span>${t('edit_btn')}</span>
+                <span>${escapeHtml(t('edit_btn'))}</span>
               </button>
               ${isAvail ? `
-                <button class="btn-card-secondary" style="background: rgba(239, 68, 68, 0.1); color: #EF4444; border-color: rgba(239, 68, 68, 0.35); font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 7px 10px;" onclick="toggleDishAvailability(${dish.id})" title="Taom tugagan deb belgilash">
+                <button class="btn-card-secondary" style="background: rgba(239, 68, 68, 0.1); color: #EF4444; border-color: rgba(239, 68, 68, 0.35); font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 7px 10px;" onclick="toggleDishAvailability(${safeDishId})" title="Taom tugagan deb belgilash">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg>
                   <span>Tugadi</span>
                 </button>
               ` : `
-                <button class="btn-card-secondary" style="background: rgba(16, 185, 129, 0.15); color: #10B981; border-color: rgba(16, 185, 129, 0.4); font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 7px 10px;" onclick="toggleDishAvailability(${dish.id})" title="Yana bor (mavjud) qilish">
+                <button class="btn-card-secondary" style="background: rgba(16, 185, 129, 0.15); color: #10B981; border-color: rgba(16, 185, 129, 0.4); font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 7px 10px;" onclick="toggleDishAvailability(${safeDishId})" title="Yana bor (mavjud) qilish">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
                   <span>Bor</span>
                 </button>
               `}
-              <button class="btn-card-secondary" style="color: #DC2626; display: inline-flex; align-items: center; justify-content: center; padding: 6px 10px;" onclick="deleteDish(${dish.id})" title="${t('delete_btn')}">
+              <button class="btn-card-secondary" style="color: #DC2626; display: inline-flex; align-items: center; justify-content: center; padding: 6px 10px;" onclick="deleteDish(${safeDishId})" title="${escapeHtml(t('delete_btn'))}">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
               </button>
             </div>
@@ -1616,65 +1773,20 @@ function renderMenuGridFiltered(catId) {
   }).join('');
 }
 
-// Auto-Translation Functions
-async function clientTranslate(text, targetLang) {
-  if (!text || !text.trim()) return '';
-  const clean = text.trim();
-  // 1. MyMemory Translated API
-  try {
-    const res = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(clean)}&langpair=uz|${targetLang}`);
-    const data = await res.json();
-    if (data && data.responseData && data.responseData.translatedText) {
-      const trans = data.responseData.translatedText.trim();
-      if (trans && trans.toLowerCase() !== clean.toLowerCase()) {
-        return trans;
-      }
-    }
-  } catch (e) {}
-
-  // 2. Google GTX Single Fallback
-  try {
-    const res2 = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=uz&tl=${targetLang}&dt=t&q=${encodeURIComponent(clean)}`);
-    const data2 = await res2.json();
-    if (data2 && data2[0] && Array.isArray(data2[0])) {
-      const trans2 = data2[0].map(s => (s && s[0]) ? s[0] : '').join('').trim();
-      if (trans2) return trans2;
-    }
-  } catch (e) {}
-
-  return clean;
-}
-
+// Auto-Translation Functions (routed exclusively through backend /api/admin/translate)
 async function autoTranslateDishName() {
   const name = document.getElementById('dish-name') ? document.getElementById('dish-name').value.trim() : '';
   if (!name) return;
   const nameRuEl = document.getElementById('dish-name-ru');
   const nameEnEl = document.getElementById('dish-name-en');
   if (nameRuEl && nameEnEl && (!nameRuEl.value || !nameEnEl.value)) {
-    let ruVal = '';
-    let enVal = '';
     try {
-      const res = await fetch('/api/admin/translate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: name })
-      });
-      const data = await res.json();
-      if (data.success && data.translations) {
-        ruVal = data.translations.ru;
-        enVal = data.translations.en;
-      }
-    } catch (err) {}
-
-    if (!ruVal || ruVal.toLowerCase() === name.toLowerCase()) {
-      ruVal = await clientTranslate(name, 'ru');
+      const tr = await translateViaBackend(name);
+      if (!nameRuEl.value && tr.ru) nameRuEl.value = tr.ru;
+      if (!nameEnEl.value && tr.en) nameEnEl.value = tr.en;
+    } catch (err) {
+      if (err && err.isUnauthorized) return;
     }
-    if (!enVal || enVal.toLowerCase() === name.toLowerCase()) {
-      enVal = await clientTranslate(name, 'en');
-    }
-
-    if (!nameRuEl.value && ruVal) nameRuEl.value = ruVal;
-    if (!nameEnEl.value && enVal) nameEnEl.value = enVal;
   }
 }
 
@@ -1684,30 +1796,13 @@ async function autoTranslateDishDesc() {
   const descRuEl = document.getElementById('dish-description-ru');
   const descEnEl = document.getElementById('dish-description-en');
   if (descRuEl && descEnEl && (!descRuEl.value || !descEnEl.value)) {
-    let ruVal = '';
-    let enVal = '';
     try {
-      const res = await fetch('/api/admin/translate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: desc })
-      });
-      const data = await res.json();
-      if (data.success && data.translations) {
-        ruVal = data.translations.ru;
-        enVal = data.translations.en;
-      }
-    } catch (err) {}
-
-    if (!ruVal || ruVal.toLowerCase() === desc.toLowerCase()) {
-      ruVal = await clientTranslate(desc, 'ru');
+      const tr = await translateViaBackend(desc);
+      if (!descRuEl.value && tr.ru) descRuEl.value = tr.ru;
+      if (!descEnEl.value && tr.en) descEnEl.value = tr.en;
+    } catch (err) {
+      if (err && err.isUnauthorized) return;
     }
-    if (!enVal || enVal.toLowerCase() === desc.toLowerCase()) {
-      enVal = await clientTranslate(desc, 'en');
-    }
-
-    if (!descRuEl.value && ruVal) descRuEl.value = ruVal;
-    if (!descEnEl.value && enVal) descEnEl.value = enVal;
   }
 }
 
@@ -1726,59 +1821,24 @@ async function autoTranslateDish() {
 
   showToast(state.lang === 'ru' ? "Перевод выполняется..." : state.lang === 'en' ? "Translating..." : "Tarjima qilinmoqda...", "info");
 
-  if (name && nameRuEl && nameEnEl) {
-    let ruVal = '';
-    let enVal = '';
-    try {
-      const res = await fetch('/api/admin/translate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: name })
-      });
-      const data = await res.json();
-      if (data.success && data.translations) {
-        ruVal = data.translations.ru;
-        enVal = data.translations.en;
-      }
-    } catch (e) {}
+  try {
+    if (name && nameRuEl && nameEnEl) {
+      const tr = await translateViaBackend(name);
+      nameRuEl.value = tr.ru || name;
+      nameEnEl.value = tr.en || name;
+    }
 
-    if (!ruVal || ruVal.toLowerCase() === name.toLowerCase()) {
-      ruVal = await clientTranslate(name, 'ru');
+    if (desc && descRuEl && descEnEl) {
+      const tr = await translateViaBackend(desc);
+      descRuEl.value = tr.ru || desc;
+      descEnEl.value = tr.en || desc;
     }
-    if (!enVal || enVal.toLowerCase() === name.toLowerCase()) {
-      enVal = await clientTranslate(name, 'en');
-    }
-    nameRuEl.value = ruVal || name;
-    nameEnEl.value = enVal || name;
+
+    showToast(state.lang === 'ru' ? "Автоматически переведено!" : state.lang === 'en' ? "Auto translated!" : "Avtomatik tarjima qilindi!", "success");
+  } catch (err) {
+    if (err && err.isUnauthorized) return;
+    showToast("Tarjima xatoligi!", "error");
   }
-
-  if (desc && descRuEl && descEnEl) {
-    let ruDesc = '';
-    let enDesc = '';
-    try {
-      const res = await fetch('/api/admin/translate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: desc })
-      });
-      const data = await res.json();
-      if (data.success && data.translations) {
-        ruDesc = data.translations.ru;
-        enDesc = data.translations.en;
-      }
-    } catch (e) {}
-
-    if (!ruDesc || ruDesc.toLowerCase() === desc.toLowerCase()) {
-      ruDesc = await clientTranslate(desc, 'ru');
-    }
-    if (!enDesc || enDesc.toLowerCase() === desc.toLowerCase()) {
-      enDesc = await clientTranslate(desc, 'en');
-    }
-    descRuEl.value = ruDesc || desc;
-    descEnEl.value = enDesc || desc;
-  }
-
-  showToast(state.lang === 'ru' ? "Автоматически переведено!" : state.lang === 'en' ? "Auto translated!" : "Avtomatik tarjima qilindi!", "success");
 }
 
 // Dish & Ingredient Create / Edit Modal
@@ -1816,7 +1876,7 @@ function openDishModal(dishId = null, initialMode = 'ready') {
 
   // Populate categories dropdown
   if (catSelect) {
-    catSelect.innerHTML = state.categories.map(c => `<option value="${c.id}">${getCategoryName(c)}</option>`).join('');
+    catSelect.innerHTML = state.categories.map(c => `<option value="${Number(c.id)}">${escapeHtml(getCategoryName(c))}</option>`).join('');
   }
 
   if (ingForm) ingForm.reset();
@@ -1895,7 +1955,7 @@ async function uploadIngredientImage(fileInput) {
   formData.append('image', file);
   try {
     showToast(t('img_uploading'), "info");
-    const res = await fetch('/api/admin/upload_image', { method: 'POST', body: formData });
+    const res = await apiFetch('/api/admin/upload_image', { method: 'POST', body: formData });
     const data = await res.json();
     if (data.success && data.image_url) {
       document.getElementById('ingredient-image-url').value = data.image_url;
@@ -1904,6 +1964,7 @@ async function uploadIngredientImage(fileInput) {
       showToast(data.error || "Upload error", "error");
     }
   } catch (err) {
+    if (err && err.isUnauthorized) return;
     showToast("Upload server error", "error");
   }
 }
@@ -1923,7 +1984,7 @@ async function saveIngredient(e) {
 
   const endpoint = id ? `/api/admin/ingredients/${id}/update` : '/api/admin/ingredients/create';
   try {
-    const res = await fetch(endpoint, {
+    const res = await apiFetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name, unit, price, image_url })
@@ -1939,13 +2000,14 @@ async function saveIngredient(e) {
       showToast(data.error || "Xatolik yuz berdi", "error");
     }
   } catch (err) {
+    if (err && err.isUnauthorized) return;
     showToast("Server bilan aloqa xatosi", "error");
   }
 }
 
 async function toggleIngredientAvailability(ingId) {
   try {
-    const res = await fetch(`/api/admin/ingredients/${ingId}/toggle_available`, { method: 'POST' });
+    const res = await apiFetch(`/api/admin/ingredients/${ingId}/toggle_available`, { method: 'POST' });
     const data = await res.json();
     if (data.success) {
       await fetchBuilderIngredients();
@@ -1953,14 +2015,16 @@ async function toggleIngredientAvailability(ingId) {
       renderPosBuilderGrid();
     }
   } catch (err) {
+    if (err && err.isUnauthorized) return;
     showToast("Server xatosi", "error");
   }
 }
 
 async function deleteIngredient(ingId) {
-  if (!confirm("Ushbu masalliqni o'chirishni xohlaysizmi?")) return;
+  const ok = await showConfirmModal("Ushbu masalliqni o'chirishni xohlaysizmi?");
+  if (!ok) return;
   try {
-    const res = await fetch(`/api/admin/ingredients/${ingId}/delete`, { method: 'POST' });
+    const res = await apiFetch(`/api/admin/ingredients/${ingId}/delete`, { method: 'POST' });
     const data = await res.json();
     if (data.success) {
       showToast("Masalliq o'chirildi!", "success");
@@ -1971,6 +2035,7 @@ async function deleteIngredient(ingId) {
       updateBuilderSummaryUI();
     }
   } catch (err) {
+    if (err && err.isUnauthorized) return;
     showToast("O'chirishda xatolik", "error");
   }
 }
@@ -2012,7 +2077,7 @@ async function saveDish(e) {
   const endpoint = id ? `/api/admin/menu/${id}/update` : '/api/admin/menu/create';
 
   try {
-    const res = await fetch(endpoint, {
+    const res = await apiFetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
@@ -2027,14 +2092,16 @@ async function saveDish(e) {
       showToast(data.error || "Error", "error");
     }
   } catch (err) {
+    if (err && err.isUnauthorized) return;
     showToast("Server connection error", "error");
   }
 }
 
 async function deleteDish(dishId) {
-  if (!confirm(t('dish_deleted') + "?")) return;
+  const ok = await showConfirmModal(t('dish_deleted') + "?");
+  if (!ok) return;
   try {
-    const res = await fetch(`/api/admin/menu/${dishId}/delete`, { method: 'POST' });
+    const res = await apiFetch(`/api/admin/menu/${dishId}/delete`, { method: 'POST' });
     const data = await res.json();
     if (data.success) {
       showToast(t('dish_deleted'), "success");
@@ -2042,13 +2109,14 @@ async function deleteDish(dishId) {
       renderMenuView();
     }
   } catch (err) {
+    if (err && err.isUnauthorized) return;
     showToast("Error deleting dish", "error");
   }
 }
 
 async function toggleDishAvailability(dishId) {
   try {
-    const res = await fetch(`/api/admin/menu/${dishId}/toggle_available`, { method: 'POST' });
+    const res = await apiFetch(`/api/admin/menu/${dishId}/toggle_available`, { method: 'POST' });
     const data = await res.json();
     if (data.success) {
       const dish = (state.menuItems || []).find(d => d.id === dishId);
@@ -2069,6 +2137,7 @@ async function toggleDishAvailability(dishId) {
       showToast(data.error || "Xatolik yuz berdi", "error");
     }
   } catch (err) {
+    if (err && err.isUnauthorized) return;
     console.error("toggleDishAvailability error:", err);
     showToast("Server xatosi!", "error");
   }
@@ -2084,7 +2153,7 @@ async function uploadDishImage(fileInput) {
 
   try {
     showToast(t('img_uploading'), "info");
-    const res = await fetch('/api/admin/upload_image', {
+    const res = await apiFetch('/api/admin/upload_image', {
       method: 'POST',
       body: formData
     });
@@ -2096,6 +2165,7 @@ async function uploadDishImage(fileInput) {
       showToast(data.error || "Upload error", "error");
     }
   } catch (err) {
+    if (err && err.isUnauthorized) return;
     showToast("Upload server error", "error");
   }
 }
@@ -2110,7 +2180,8 @@ function renderCategoriesView() {
 
   container.innerHTML = state.categories.map(cat => {
     const count = state.menuItems.filter(m => m.category_id === cat.id).length;
-    const catDisplayName = getCategoryName(cat);
+    const catDisplayName = escapeHtml(getCategoryName(cat));
+    const safeCatId = Number(cat.id);
     return `
       <div class="stat-card" style="justify-content: space-between;">
         <div style="display: flex; align-items: center; gap: 14px;">
@@ -2121,14 +2192,14 @@ function renderCategoriesView() {
           </div>
           <div>
             <h4 style="font-size: 16px; font-weight: 700;">${catDisplayName}</h4>
-            <span style="font-size: 12px; color: var(--text-muted);">${count} ${t('cat_dishes_count')}</span>
+            <span style="font-size: 12px; color: var(--text-muted);">${count} ${escapeHtml(t('cat_dishes_count'))}</span>
           </div>
         </div>
         <div style="display: flex; gap: 8px;">
-          <button class="btn-card-secondary" style="padding: 6px 12px; display: inline-flex; align-items: center; justify-content: center;" onclick="openCategoryModal(${cat.id})" title="${t('edit_btn')}">
+          <button class="btn-card-secondary" style="padding: 6px 12px; display: inline-flex; align-items: center; justify-content: center;" onclick="openCategoryModal(${safeCatId})" title="${escapeHtml(t('edit_btn'))}">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
           </button>
-          <button class="btn-card-secondary" style="padding: 6px 12px; color: #DC2626; display: inline-flex; align-items: center; justify-content: center;" onclick="deleteCategory(${cat.id})" title="${t('delete_btn')}">
+          <button class="btn-card-secondary" style="padding: 6px 12px; color: #DC2626; display: inline-flex; align-items: center; justify-content: center;" onclick="deleteCategory(${safeCatId})" title="${escapeHtml(t('delete_btn'))}">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
           </button>
         </div>
@@ -2179,31 +2250,15 @@ async function autoTranslateCategory(isExplicit = false) {
   const nameEnEl = document.getElementById('category-name-en-input');
   if (nameRuEl && nameEnEl && (isExplicit || !nameRuEl.value || !nameEnEl.value)) {
     if (isExplicit) showToast("Tarjima qilinmoqda...", "info");
-    let ruVal = '';
-    let enVal = '';
     try {
-      const res = await fetch('/api/admin/translate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: name })
-      });
-      const data = await res.json();
-      if (data.success && data.translations) {
-        ruVal = data.translations.ru;
-        enVal = data.translations.en;
-      }
-    } catch (err) {}
-
-    if (!ruVal || ruVal.toLowerCase() === name.toLowerCase()) {
-      ruVal = await clientTranslate(name, 'ru');
+      const tr = await translateViaBackend(name);
+      if (isExplicit || !nameRuEl.value) nameRuEl.value = tr.ru || name;
+      if (isExplicit || !nameEnEl.value) nameEnEl.value = tr.en || name;
+      if (isExplicit) showToast("Avtomatik tarjima qilindi!", "success");
+    } catch (err) {
+      if (err && err.isUnauthorized) return;
+      if (isExplicit) showToast("Tarjima xatoligi!", "error");
     }
-    if (!enVal || enVal.toLowerCase() === name.toLowerCase()) {
-      enVal = await clientTranslate(name, 'en');
-    }
-
-    if (isExplicit || !nameRuEl.value) nameRuEl.value = ruVal || name;
-    if (isExplicit || !nameEnEl.value) nameEnEl.value = enVal || name;
-    if (isExplicit) showToast("Avtomatik tarjima qilindi!", "success");
   }
 }
 
@@ -2220,7 +2275,7 @@ async function saveCategoryForm(e) {
   const endpoint = id ? `/api/admin/category/${id}/update` : '/api/admin/category/create';
 
   try {
-    const res = await fetch(endpoint, {
+    const res = await apiFetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
@@ -2236,14 +2291,16 @@ async function saveCategoryForm(e) {
       showToast(data.error || "Error", "error");
     }
   } catch (err) {
+    if (err && err.isUnauthorized) return;
     showToast("Server connection error", "error");
   }
 }
 
 async function deleteCategory(id) {
-  if (!confirm(t('category_deleted') + "?")) return;
+  const ok = await showConfirmModal(t('category_deleted') + "?");
+  if (!ok) return;
   try {
-    const res = await fetch(`/api/admin/category/${id}/delete`, { method: 'POST' });
+    const res = await apiFetch(`/api/admin/category/${id}/delete`, { method: 'POST' });
     const data = await res.json();
     if (data.success) {
       showToast(t('category_deleted'), "success");
@@ -2251,6 +2308,7 @@ async function deleteCategory(id) {
       renderCategoriesView();
     }
   } catch (err) {
+    if (err && err.isUnauthorized) return;
     showToast("Error deleting category", "error");
   }
 }
@@ -2261,13 +2319,14 @@ async function deleteCategory(id) {
 
 async function fetchPromotions() {
   try {
-    const res = await fetch('/api/admin/promotions');
+    const res = await apiFetch('/api/admin/promotions');
     const data = await res.json();
     if (data.success) {
       state.promotions = data.promotions || [];
       renderPromotionsView();
     }
   } catch (err) {
+    if (err && err.isUnauthorized) return;
     console.error("Error fetching promotions:", err);
   }
 }
@@ -2279,34 +2338,35 @@ function renderPromotionsView() {
   if (state.promotions.length === 0) {
     container.innerHTML = `
       <div style="grid-column: 1 / -1; text-align: center; padding: 40px; color: var(--text-muted);">
-        <p>${t('no_orders_found')}</p>
+        <p>${escapeHtml(t('no_orders_found'))}</p>
       </div>
     `;
     return;
   }
 
   container.innerHTML = state.promotions.map(p => {
-    const pTitle = getPromoTitle(p);
-    const pDesc = getPromoDesc(p);
+    const pTitle = escapeHtml(getPromoTitle(p));
+    const pDesc = escapeHtml(getPromoDesc(p) || '');
+    const safePromoId = Number(p.id);
     return `
       <div class="stat-card" style="flex-direction: column; align-items: stretch; gap: 14px;">
         <div style="display: flex; justify-content: space-between; align-items: center;">
           <span class="status-pill ${p.is_active ? 'ready' : 'cancelled'}">
             <span class="dot"></span>
-            <span>${p.is_active ? t('active_promo') : t('inactive_promo')}</span>
+            <span>${escapeHtml(p.is_active ? t('active_promo') : t('inactive_promo'))}</span>
           </span>
-          <span style="font-size: 16px; font-weight: 800; color: var(--gold-primary);">-${p.discount_percent}%</span>
+          <span style="font-size: 16px; font-weight: 800; color: var(--gold-primary);">-${Number(p.discount_percent || 0)}%</span>
         </div>
         <div>
           <h4 style="font-size: 16px; font-weight: 700; margin-bottom: 4px;">${pTitle}</h4>
-          <p style="font-size: 13px; color: var(--text-muted);">${pDesc || ''}</p>
-          <div style="font-size: 11px; color: var(--text-light); margin-top: 6px;">${t('end_date_lbl')} ${p.end_date || t('not_specified')}</div>
+          <p style="font-size: 13px; color: var(--text-muted);">${pDesc}</p>
+          <div style="font-size: 11px; color: var(--text-light); margin-top: 6px;">${escapeHtml(t('end_date_lbl'))} ${escapeHtml(p.end_date || t('not_specified'))}</div>
         </div>
         <div style="display: flex; gap: 8px; border-top: 1px solid var(--border-subtle); padding-top: 10px;">
-          <button class="btn-card-secondary" style="flex: 1;" onclick="togglePromoStatus(${p.id})">
-            ${p.is_active ? t('turn_off') : t('turn_on')}
+          <button class="btn-card-secondary" style="flex: 1;" onclick="togglePromoStatus(${safePromoId})">
+            ${escapeHtml(p.is_active ? t('turn_off') : t('turn_on'))}
           </button>
-          <button class="btn-card-secondary" style="color: #DC2626; padding: 6px 12px; display: inline-flex; align-items: center; justify-content: center;" onclick="deletePromo(${p.id})" title="${t('delete_btn')}">
+          <button class="btn-card-secondary" style="color: #DC2626; padding: 6px 12px; display: inline-flex; align-items: center; justify-content: center;" onclick="deletePromo(${safePromoId})" title="${escapeHtml(t('delete_btn'))}">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
           </button>
         </div>
@@ -2337,7 +2397,7 @@ async function savePromotion(e) {
   const end_date = document.getElementById('promo-end-date').value;
 
   try {
-    const res = await fetch('/api/admin/promotion/create', {
+    const res = await apiFetch('/api/admin/promotion/create', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ 
@@ -2358,13 +2418,14 @@ async function savePromotion(e) {
       fetchPromotions();
     }
   } catch (err) {
+    if (err && err.isUnauthorized) return;
     showToast("Error saving promo", "error");
   }
 }
 
 async function togglePromoStatus(id) {
   try {
-    const res = await fetch(`/api/admin/promotion/${id}/toggle`, { method: 'POST' });
+    const res = await apiFetch(`/api/admin/promotion/${id}/toggle`, { method: 'POST' });
     const data = await res.json();
     if (data.success) {
       showToast(t('order_status_updated'), "success");
@@ -2373,14 +2434,16 @@ async function togglePromoStatus(id) {
       showToast(data.error || "Xatolik yuz berdi", "error");
     }
   } catch (err) {
+    if (err && err.isUnauthorized) return;
     showToast("Server bilan aloqa xatosi", "error");
   }
 }
 
 async function deletePromo(id) {
-  if (!confirm("Ushbu aksiyani o'chirishni tasdiqlaysizmi?")) return;
+  const ok = await showConfirmModal("Ushbu aksiyani o'chirishni tasdiqlaysizmi?");
+  if (!ok) return;
   try {
-    const res = await fetch(`/api/admin/promotion/${id}/delete`, { method: 'POST' });
+    const res = await apiFetch(`/api/admin/promotion/${id}/delete`, { method: 'POST' });
     const data = await res.json();
     if (data.success) {
       showToast("Aksiya o'chirildi!", "success");
@@ -2389,6 +2452,7 @@ async function deletePromo(id) {
       showToast(data.error || "O'chirishda xatolik", "error");
     }
   } catch (err) {
+    if (err && err.isUnauthorized) return;
     showToast("Server bilan aloqa xatosi", "error");
   }
 }
@@ -2427,13 +2491,14 @@ function switchPromoSubTab(subTab) {
 // Promocodes CRUD
 async function fetchPromoCodes() {
   try {
-    const res = await fetch('/api/admin/promocodes');
+    const res = await apiFetch('/api/admin/promocodes');
     const data = await res.json();
     if (data.success) {
       state.promocodes = data.promocodes || [];
       renderPromoCodesView();
     }
   } catch (err) {
+    if (err && err.isUnauthorized) return;
     console.error("Error fetching promocodes:", err);
   }
 }
@@ -2445,7 +2510,7 @@ function renderPromoCodesView() {
   if (state.promocodes.length === 0) {
     container.innerHTML = `
       <div style="grid-column: 1 / -1; text-align: center; padding: 40px; color: var(--text-muted);">
-        <p>${t('no_promocodes_found')}</p>
+        <p>${escapeHtml(t('no_promocodes_found'))}</p>
       </div>
     `;
     return;
@@ -2460,43 +2525,44 @@ function renderPromoCodesView() {
     } else if (p.max_order_amount > 0) {
       rangeText = `Maks. ${formatPrice(p.max_order_amount)}`;
     }
+    const safePcId = Number(p.id);
 
     return `
       <div class="stat-card" style="flex-direction: column; align-items: stretch; gap: 14px; position: relative;">
         <div style="display: flex; justify-content: space-between; align-items: center;">
           <span class="status-pill ${p.is_active ? 'ready' : 'cancelled'}">
             <span class="dot"></span>
-            <span>${p.is_active ? t('active_promo') : t('inactive_promo')}</span>
+            <span>${escapeHtml(p.is_active ? t('active_promo') : t('inactive_promo'))}</span>
           </span>
-          <span style="font-size: 18px; font-weight: 800; color: #10B981;">-${p.discount_percent}%</span>
+          <span style="font-size: 18px; font-weight: 800; color: #10B981;">-${Number(p.discount_percent || 0)}%</span>
         </div>
         <div>
           <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
             <div style="width: 28px; height: 28px; border-radius: 6px; background: rgba(6, 107, 50, 0.14); display: flex; align-items: center; justify-content: center; color: var(--gold-primary);">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z"></path><line x1="13" y1="5" x2="13" y2="19" stroke-dasharray="2 2"></line></svg>
             </div>
-            <span style="font-size: 18px; font-weight: 800; font-family: monospace; letter-spacing: 1.5px; color: var(--gold-primary);">${p.code}</span>
+            <span style="font-size: 18px; font-weight: 800; font-family: monospace; letter-spacing: 1.5px; color: var(--gold-primary);">${escapeHtml(p.code)}</span>
           </div>
           <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--text-muted);">
             <div style="display: flex; align-items: center; gap: 6px;">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
-              <span><strong>${t('promo_range_lbl')}</strong> ${rangeText}</span>
+              <span><strong>${escapeHtml(t('promo_range_lbl'))}</strong> ${escapeHtml(rangeText)}</span>
             </div>
             <div style="display: flex; align-items: center; gap: 6px;">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-              <span>${p.end_date ? p.end_date : t('promo_unlimited')}</span>
+              <span>${escapeHtml(p.end_date ? p.end_date : t('promo_unlimited'))}</span>
             </div>
             <div style="display: flex; align-items: center; gap: 6px;">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
-              <span>${p.times_used} ${t('times_used_suffix')}</span>
+              <span>${Number(p.times_used || 0)} ${escapeHtml(t('times_used_suffix'))}</span>
             </div>
           </div>
         </div>
         <div style="display: flex; gap: 8px; border-top: 1px solid var(--border-subtle); padding-top: 10px;">
-          <button class="btn-card-secondary" style="flex: 1;" onclick="togglePromoCodeStatus(${p.id})">
-            ${p.is_active ? t('turn_off') : t('turn_on')}
+          <button class="btn-card-secondary" style="flex: 1;" onclick="togglePromoCodeStatus(${safePcId})">
+            ${escapeHtml(p.is_active ? t('turn_off') : t('turn_on'))}
           </button>
-          <button class="btn-card-secondary" style="color: #DC2626; padding: 6px 12px; display: inline-flex; align-items: center; justify-content: center;" onclick="deletePromoCode(${p.id})" title="${t('delete_btn')}">
+          <button class="btn-card-secondary" style="color: #DC2626; padding: 6px 12px; display: inline-flex; align-items: center; justify-content: center;" onclick="deletePromoCode(${safePcId})" title="${escapeHtml(t('delete_btn'))}">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
           </button>
         </div>
@@ -2542,7 +2608,7 @@ async function savePromoCodeForm(e) {
   }
 
   try {
-    const res = await fetch('/api/admin/promocode/create', {
+    const res = await apiFetch('/api/admin/promocode/create', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -2562,33 +2628,37 @@ async function savePromoCodeForm(e) {
       showToast(data.error || "Error", "error");
     }
   } catch (err) {
+    if (err && err.isUnauthorized) return;
     showToast("Server connection error", "error");
   }
 }
 
 async function togglePromoCodeStatus(id) {
   try {
-    const res = await fetch(`/api/admin/promocode/${id}/toggle`, { method: 'POST' });
+    const res = await apiFetch(`/api/admin/promocode/${id}/toggle`, { method: 'POST' });
     const data = await res.json();
     if (data.success) {
       showToast(t('order_status_updated'), "success");
       fetchPromoCodes();
     }
   } catch (err) {
+    if (err && err.isUnauthorized) return;
     showToast("Error", "error");
   }
 }
 
 async function deletePromoCode(id) {
-  if (!confirm(t('promocode_deleted') + "?")) return;
+  const ok = await showConfirmModal(t('promocode_deleted') + "?");
+  if (!ok) return;
   try {
-    const res = await fetch(`/api/admin/promocode/${id}/delete`, { method: 'POST' });
+    const res = await apiFetch(`/api/admin/promocode/${id}/delete`, { method: 'POST' });
     const data = await res.json();
     if (data.success) {
       showToast(t('promocode_deleted'), "success");
       fetchPromoCodes();
     }
   } catch (err) {
+    if (err && err.isUnauthorized) return;
     showToast("Error deleting promocode", "error");
   }
 }
@@ -2604,14 +2674,15 @@ async function loadStatsData() {
 async function fetchStats() {
   try {
     const dateInput = document.getElementById('accounting-date-filter');
-    const dateParam = dateInput && dateInput.value ? `?date=${dateInput.value}` : '';
-    const res = await fetch('/api/admin/stats' + dateParam);
+    const dateParam = dateInput && dateInput.value ? `?date=${encodeURIComponent(dateInput.value)}` : '';
+    const res = await apiFetch('/api/admin/stats' + dateParam);
     const data = await res.json();
     if (data.success) {
       state.stats = data.stats || {};
       renderStatsView();
     }
   } catch (err) {
+    if (err && err.isUnauthorized) return;
     console.error("Error fetching stats:", err);
   }
 }
@@ -2640,9 +2711,9 @@ function renderStatsView() {
           <li style="display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border-subtle); font-size: 13.5px;">
             <div style="display: flex; align-items: center; gap: 10px;">
               <span style="display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 6px; font-size: 11px; font-weight: 800; background: ${rankBg}; color: ${rankColor};">#${idx + 1}</span>
-              <span style="font-weight: 600;">${item.name}</span>
+              <span style="font-weight: 600;">${escapeHtml(item.name)}</span>
             </div>
-            <span style="font-weight: 700; color: #10B981;">${item.qty} ${t('sold_qty_suffix')}</span>
+            <span style="font-weight: 700; color: #10B981;">${Number(item.qty || 0)} ${escapeHtml(t('sold_qty_suffix'))}</span>
           </li>
         `;
       }).join('');
@@ -2656,7 +2727,7 @@ function renderStatsView() {
 
 async function fetchSettings() {
   try {
-    const res = await fetch('/api/admin/settings');
+    const res = await apiFetch('/api/admin/settings');
     const data = await res.json();
     if (data.success && data.settings) {
       state.settings = data.settings;
@@ -2679,6 +2750,7 @@ async function fetchSettings() {
       if (adminPass) adminPass.value = '';
     }
   } catch (err) {
+    if (err && err.isUnauthorized) return;
     console.error("Error fetching settings:", err);
   }
 }
@@ -2695,7 +2767,7 @@ async function saveSettings(e) {
   const admin_password = document.getElementById('setting-admin-password') ? document.getElementById('setting-admin-password').value.trim() : '';
 
   try {
-    const res = await fetch('/api/admin/settings/update', {
+    const res = await apiFetch('/api/admin/settings/update', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -2725,6 +2797,7 @@ async function saveSettings(e) {
       showToast(data.error || "Xatolik yuz berdi", "error");
     }
   } catch (err) {
+    if (err && err.isUnauthorized) return;
     showToast("Server connection error", "error");
   }
 }
@@ -2735,7 +2808,7 @@ async function saveSettings(e) {
 
 async function fetchBotSettings() {
   try {
-    const res = await fetch('/api/admin/settings');
+    const res = await apiFetch('/api/admin/settings');
     const data = await res.json();
     if (data.success && data.settings) {
       state.settings = data.settings;
@@ -2749,6 +2822,7 @@ async function fetchBotSettings() {
     }
     fetchBotCommands();
   } catch (err) {
+    if (err && err.isUnauthorized) return;
     console.error("Error fetching bot settings:", err);
   }
 }
@@ -2763,9 +2837,9 @@ function updateBotPreview() {
 
   const currentCafeName = (state.tenant && state.tenant.name) || 'City Milliy Taomlar';
 
-  // Update Preview Image
+  // Update Preview Image (allow safe relative or http(s) URL only)
   const imgVal = urlInput ? urlInput.value.trim() : '';
-  if (imgVal) {
+  if (imgVal && ((imgVal.startsWith('/') && !imgVal.startsWith('//')) || /^https?:\/\//i.test(imgVal))) {
     previewImg.src = imgVal;
   } else {
     previewImg.src = '/static/cafe_logo.png?v=20261205d';
@@ -2781,7 +2855,7 @@ function updateBotPreview() {
       .replace(/\{cafe\}/gi, currentCafeName);
     previewTxt.innerText = replaced;
   } else {
-    previewTxt.innerHTML = `<b>${currentCafeName} botiga xush kelibsiz, Shohrux!</b>\n\n<b>Tez va Sifatli Yetkazib Berish</b> — Eng mazali milliy va parhez taomlarni tez fursatda yetkazib beramiz!\n\nQuyidagi tugma orqali menyuni ochib buyurtma berishingiz mumkin:`;
+    previewTxt.innerHTML = `<b>${escapeHtml(currentCafeName)} botiga xush kelibsiz, Shohrux!</b>\n\n<b>Tez va Sifatli Yetkazib Berish</b> — Eng mazali milliy va parhez taomlarni tez fursatda yetkazib beramiz!\n\nQuyidagi tugma orqali menyuni ochib buyurtma berishingiz mumkin:`;
   }
 }
 
@@ -2811,7 +2885,7 @@ async function handleBotImageUpload(input) {
   formData.append('image', file);
 
   try {
-    const res = await fetch('/api/admin/upload_image', {
+    const res = await apiFetch('/api/admin/upload_image', {
       method: 'POST',
       body: formData
     });
@@ -2827,6 +2901,7 @@ async function handleBotImageUpload(input) {
       showToast(data.error || "Rasm yuklashda xatolik", "error");
     }
   } catch (err) {
+    if (err && err.isUnauthorized) return;
     if (statusEl) statusEl.innerHTML = '<span style="color:#EF4444; display:inline-flex; align-items:center; gap:4px; font-weight:600;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg> Xatolik</span>';
     showToast("Server bilan aloqa uzildi", "error");
   }
@@ -2839,7 +2914,7 @@ async function saveBotSettings(e) {
   const welcome_image = document.getElementById('bot-image-url') ? document.getElementById('bot-image-url').value.trim() : '';
 
   try {
-    const res = await fetch('/api/admin/settings/update', {
+    const res = await apiFetch('/api/admin/settings/update', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ welcome_message, welcome_image })
@@ -2851,6 +2926,7 @@ async function saveBotSettings(e) {
       showToast(data.error || "Saqlashda xatolik", "error");
     }
   } catch (err) {
+    if (err && err.isUnauthorized) return;
     showToast("Server bilan aloqa uzildi", "error");
   }
 }
@@ -2861,30 +2937,21 @@ async function saveBotSettings(e) {
 
 let cachedBotCommands = [];
 
-function escapeHtml(str) {
-  if (!str) return '';
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
-}
-
 async function fetchBotCommands() {
   const tbody = document.getElementById('bot-commands-table-body');
   if (!tbody) return;
 
   try {
-    const res = await fetch('/api/admin/commands');
+    const res = await apiFetch('/api/admin/commands');
     const data = await res.json();
     if (data.success) {
       cachedBotCommands = data.commands || [];
       renderBotCommands(cachedBotCommands);
     } else {
-      tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 20px;">Yuklashda xatolik: ${data.error || 'Noma\'lum'}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 20px;">Yuklashda xatolik: ${escapeHtml(data.error || 'Noma\'lum')}</td></tr>`;
     }
   } catch (err) {
+    if (err && err.isUnauthorized) return;
     console.error("fetchBotCommands error:", err);
     tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 20px;">Serverga ulanishda xatolik</td></tr>`;
   }
@@ -2912,9 +2979,11 @@ function renderBotCommands(commands) {
       ? (cmd.reply_text.substring(0, 60) + '...')
       : (cmd.reply_text || '—');
 
-    const imageHtml = cmd.reply_image
-      ? `<a href="${cmd.reply_image}" target="_blank" style="display: inline-flex; align-items: center; gap: 4px; color: var(--gold-primary); text-decoration: none; font-size: 12px;">
-           <img src="${cmd.reply_image}" style="width: 24px; height: 24px; border-radius: 4px; object-fit: cover;" onerror="this.style.display='none'">
+    const safeCmdImg = safeUrl(cmd.reply_image);
+    const safeCmdId = Number(cmd.id);
+    const imageHtml = safeCmdImg
+      ? `<a href="${safeCmdImg}" target="_blank" rel="noopener noreferrer" style="display: inline-flex; align-items: center; gap: 4px; color: var(--gold-primary); text-decoration: none; font-size: 12px;">
+           <img src="${safeCmdImg}" style="width: 24px; height: 24px; border-radius: 4px; object-fit: cover;" onerror="this.style.display='none'">
            <span>Ko'rish</span>
          </a>`
       : `<span style="color: var(--text-muted); font-size: 12px;">Yo'q</span>`;
@@ -2936,11 +3005,11 @@ function renderBotCommands(commands) {
           ${imageHtml}
         </td>
         <td style="padding: 12px 14px; text-align: right; white-space: nowrap;">
-          <button type="button" class="btn-secondary" onclick="openCommandModal(${cmd.id})" style="padding: 5px 10px; font-size: 12px; margin-right: 6px;">
+          <button type="button" class="btn-secondary" onclick="openCommandModal(${safeCmdId})" style="padding: 5px 10px; font-size: 12px; margin-right: 6px;">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
             <span>Tahrirlash</span>
           </button>
-          <button type="button" class="btn-secondary" onclick="deleteCommand(${cmd.id})" style="padding: 5px 10px; font-size: 12px; color: #ef4444; border-color: rgba(239, 68, 68, 0.35);">
+          <button type="button" class="btn-secondary" onclick="deleteCommand(${safeCmdId})" style="padding: 5px 10px; font-size: 12px; color: #ef4444; border-color: rgba(239, 68, 68, 0.35);">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
             <span>O'chirish</span>
           </button>
@@ -3010,7 +3079,7 @@ async function handleCommandImageUpload(input) {
   formData.append('image', file);
 
   try {
-    const res = await fetch('/api/admin/upload_image', {
+    const res = await apiFetch('/api/admin/upload_image', {
       method: 'POST',
       body: formData
     });
@@ -3025,6 +3094,7 @@ async function handleCommandImageUpload(input) {
       showToast(data.error || "Rasm yuklashda xatolik", "error");
     }
   } catch (err) {
+    if (err && err.isUnauthorized) return;
     if (statusEl) statusEl.innerHTML = '<span style="color:#EF4444; display:inline-flex; align-items:center; gap:4px; font-weight:600;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg> Xato</span>';
     showToast("Server bilan aloqa uzildi", "error");
   }
@@ -3055,7 +3125,7 @@ async function saveCommand() {
 
   try {
     const url = editId ? `/api/admin/commands/${editId}/update` : '/api/admin/commands/create';
-    const res = await fetch(url, {
+    const res = await apiFetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
@@ -3069,6 +3139,7 @@ async function saveCommand() {
       showToast(data.error || "Saqlashda xatolik yuz berdi", "error");
     }
   } catch (err) {
+    if (err && err.isUnauthorized) return;
     console.error("saveCommand error:", err);
     showToast("Server bilan aloqa uzildi", "error");
   }
@@ -3077,12 +3148,13 @@ async function saveCommand() {
 async function deleteCommand(id, cmdName) {
   const found = (cachedBotCommands || []).find(c => c.id === id);
   const label = cmdName || (found ? found.command : String(id));
-  if (!confirm(`Haqiqatan ham /${label} buyrug'ini o'chirmoqchimisiz?`)) {
+  const ok = await showConfirmModal(`Haqiqatan ham /${label} buyrug'ini o'chirmoqchimisiz?`);
+  if (!ok) {
     return;
   }
 
   try {
-    const res = await fetch(`/api/admin/commands/${id}/delete`, {
+    const res = await apiFetch(`/api/admin/commands/${id}/delete`, {
       method: 'POST'
     });
     const data = await res.json();
@@ -3093,6 +3165,7 @@ async function deleteCommand(id, cmdName) {
       showToast(data.error || "O'chirishda xatolik", "error");
     }
   } catch (err) {
+    if (err && err.isUnauthorized) return;
     console.error("deleteCommand error:", err);
     showToast("Server bilan aloqa uzildi", "error");
   }
@@ -3227,35 +3300,37 @@ function renderPosBuilderGrid() {
   container.innerHTML = items.map(ing => {
     const qty = Number(state.builderDraft[ing.id] || 0);
     const isAvail = ing.is_available !== false;
-    const imgUrl = ing.image_url || '/static/uploads/menu/osh.jpg';
-    const unit = ing.unit || 'dona';
+    const imgUrl = safeUrl(ing.image_url, '/static/uploads/menu/osh.jpg');
+    const safeName = escapeHtml(ing.name);
+    const safeUnit = escapeHtml(ing.unit || 'dona');
+    const safeIngId = Number(ing.id);
     const cardClass = `pos-dish-card${qty > 0 ? ' in-cart' : ''}${!isAvail ? ' unavailable' : ''}`;
-    const cardClick = isAvail ? `builderAddIngredient(${ing.id}, 1)` : `showToast('Bu masalliq tugagan!', 'warning')`;
+    const cardClick = isAvail ? `builderAddIngredient(${safeIngId}, 1)` : `showToast('Bu masalliq tugagan!', 'warning')`;
 
     return `
-      <div class="${cardClass}" id="builder-card-${ing.id}" onclick="${cardClick}">
-        <img src="${imgUrl}" class="pos-dish-img" alt="${ing.name}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/static/uploads/menu/toshkent_osh.jpg?v=20261206'" style="${!isAvail ? 'filter: grayscale(40%); opacity: 0.82;' : ''}">
+      <div class="${cardClass}" id="builder-card-${safeIngId}" onclick="${cardClick}">
+        <img src="${imgUrl}" class="pos-dish-img" alt="${safeName}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/static/uploads/menu/toshkent_osh.jpg?v=20261206'" style="${!isAvail ? 'filter: grayscale(40%); opacity: 0.82;' : ''}">
         ${!isAvail ? `<span class="pos-dish-soldout-tag">Tugagan</span>` : ''}
         <div class="pos-dish-body">
           <div>
-            <div class="pos-dish-title" title="${ing.name}">${ing.name}</div>
-            <div class="pos-dish-price">${formatPrice(ing.price)} <span style="font-size: 11px; font-weight: 600; opacity: 0.78;">/ ${unit}</span></div>
+            <div class="pos-dish-title" title="${safeName}">${safeName}</div>
+            <div class="pos-dish-price">${escapeHtml(formatPrice(ing.price))} <span style="font-size: 11px; font-weight: 600; opacity: 0.78;">/ ${safeUnit}</span></div>
           </div>
           <div class="pos-dish-footer">
             ${!isAvail ? `
               <div class="pos-dish-qty-bar unavailable">Tugagan</div>
             ` : qty > 0 ? `
               <div class="pos-dish-qty-bar active builder-stepper-bar" onclick="event.stopPropagation()">
-                <button type="button" class="pos-qty-dec-btn" onclick="event.stopPropagation(); builderAddIngredient(${ing.id}, -1)" title="Kamaytirish">−</button>
+                <button type="button" class="pos-qty-dec-btn" onclick="event.stopPropagation(); builderAddIngredient(${safeIngId}, -1)" title="Kamaytirish">−</button>
                 <div class="builder-qty-input-wrap">
-                  <input type="number" min="0" inputmode="numeric" class="builder-qty-input" value="${qty}" onfocus="this.select()" oninput="builderSetIngredientQty(${ing.id}, this.value)" onblur="builderBlurIngredientQty(${ing.id}, this)">
-                  <span class="builder-qty-unit">${unit}</span>
+                  <input type="number" min="0" inputmode="numeric" class="builder-qty-input" value="${qty}" onfocus="this.select()" oninput="builderSetIngredientQty(${safeIngId}, this.value)" onblur="builderBlurIngredientQty(${safeIngId}, this)">
+                  <span class="builder-qty-unit">${safeUnit}</span>
                 </div>
-                <button type="button" class="pos-qty-dec-btn" onclick="event.stopPropagation(); builderAddIngredient(${ing.id}, 1)" title="Qo'shish">+</button>
+                <button type="button" class="pos-qty-dec-btn" onclick="event.stopPropagation(); builderAddIngredient(${safeIngId}, 1)" title="Qo'shish">+</button>
               </div>
             ` : `
               <div class="pos-dish-qty-bar empty">
-                <span class="pos-qty-zero">0 ${unit}</span>
+                <span class="pos-qty-zero">0 ${safeUnit}</span>
               </div>
             `}
           </div>
@@ -3291,8 +3366,8 @@ function updateBuilderSummaryUI() {
     } else {
       chipsEl.innerHTML = selected.map(({ ing, qty, sub }) => `
         <span class="builder-selected-chip">
-          <b>${ing.name}:</b> ${qty} ${ing.unit || 'dona'} <small>(${sub.toLocaleString()})</small>
-          <button type="button" class="builder-chip-del" onclick="builderAddIngredient(${ing.id}, -${qty})" title="Olib tashlash">×</button>
+          <b>${escapeHtml(ing.name)}:</b> ${qty} ${escapeHtml(ing.unit || 'dona')} <small>(${sub.toLocaleString()})</small>
+          <button type="button" class="builder-chip-del" onclick="builderAddIngredient(${Number(ing.id)}, -${qty})" title="Olib tashlash">×</button>
         </span>
       `).join('');
     }
@@ -3342,10 +3417,10 @@ function renderPosCategories() {
   const container = document.getElementById('pos-category-pills');
   if (!container) return;
   const activeAll = state.posSelectedCat === null ? 'active' : '';
-  let html = `<button type="button" class="tab-btn ${activeAll}" onclick="filterPosByCategory(null, this)">${t('all') || 'Barchasi'}</button>`;
+  let html = `<button type="button" class="tab-btn ${activeAll}" onclick="filterPosByCategory(null, this)">${escapeHtml(t('all') || 'Barchasi')}</button>`;
   html += (state.categories || []).map(c => {
     const active = state.posSelectedCat === c.id ? 'active' : '';
-    return `<button type="button" class="tab-btn ${active}" onclick="filterPosByCategory(${c.id}, this)">${getCategoryName(c)}</button>`;
+    return `<button type="button" class="tab-btn ${active}" onclick="filterPosByCategory(${Number(c.id)}, this)">${escapeHtml(getCategoryName(c))}</button>`;
   }).join('');
   container.innerHTML = html;
 }
@@ -3391,29 +3466,30 @@ function renderPosMenuGrid() {
   }
 
   container.innerHTML = items.map(dish => {
-    const dName = getDishName(dish);
+    const dName = escapeHtml(getDishName(dish));
     const inCart = state.posCart[dish.id];
     const qty = inCart ? inCart.qty : 0;
-    const imgUrl = dish.image_url || '/static/uploads/menu/osh.jpg';
+    const imgUrl = safeUrl(dish.image_url, '/static/uploads/menu/osh.jpg');
     const isAvail = dish.is_available !== false;
+    const safeDishId = Number(dish.id);
     const cardClass = `pos-dish-card${qty > 0 ? ' in-cart' : ''}${!isAvail ? ' unavailable' : ''}`;
-    const cardClick = isAvail ? `posAddToCart(${dish.id})` : `showToast('Bu taom hozirda tugagan!', 'warning')`;
+    const cardClick = isAvail ? `posAddToCart(${safeDishId})` : `showToast('Bu taom hozirda tugagan!', 'warning')`;
 
     return `
-      <div class="${cardClass}" id="pos-card-${dish.id}" onclick="${cardClick}">
+      <div class="${cardClass}" id="pos-card-${safeDishId}" onclick="${cardClick}">
         <img src="${imgUrl}" class="pos-dish-img" alt="${dName}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/static/uploads/menu/toshkent_osh.jpg?v=20261206'" style="${!isAvail ? 'filter: grayscale(40%); opacity: 0.82;' : ''}">
         ${!isAvail ? `<span class="pos-dish-soldout-tag">Tugagan</span>` : ''}
         <div class="pos-dish-body">
           <div>
             <div class="pos-dish-title" title="${dName}" style="${!isAvail ? 'color: var(--text-muted);' : ''}">${dName}</div>
-            <div class="pos-dish-price">${formatPrice(dish.price)}</div>
+            <div class="pos-dish-price">${escapeHtml(formatPrice(dish.price))}</div>
           </div>
           <div class="pos-dish-footer">
             ${!isAvail ? `
               <div class="pos-dish-qty-bar unavailable">Tugagan</div>
             ` : qty > 0 ? `
               <div class="pos-dish-qty-bar active">
-                <button type="button" class="pos-qty-dec-btn" onclick="event.stopPropagation(); posRemoveFromCart(${dish.id})" title="Kamaytirish">−</button>
+                <button type="button" class="pos-qty-dec-btn" onclick="event.stopPropagation(); posRemoveFromCart(${safeDishId})" title="Kamaytirish">−</button>
                 <span class="pos-qty-count">${qty} ta</span>
                 <span class="pos-qty-spacer"></span>
               </div>
@@ -3467,9 +3543,10 @@ function posDeleteItem(dishKey) {
   updatePosCartUI();
 }
 
-function clearPosCart() {
+async function clearPosCart() {
   if (Object.keys(state.posCart).length === 0) return;
-  if (!confirm("Savatni tozalashni xohlaysizmi?")) return;
+  const ok = await showConfirmModal("Savatni tozalashni xohlaysizmi?");
+  if (!ok) return;
   state.posCart = {};
   renderPosMenuGrid();
   updatePosCartUI();
@@ -3522,25 +3599,26 @@ function updatePosCartUI() {
     const origPrice = Number(d.price || 0);
     const isEdited = unitPrice !== origPrice;
     const subtotal = unitPrice * entry.qty;
-    const dName = entry.isCustom ? d.name : getDishName(d);
+    const dName = escapeHtml(entry.isCustom ? d.name : getDishName(d));
+    const safeKey = escapeHtml(entryKey);
 
     return `
       <div class="pos-cart-item${entry.isCustom ? ' custom-built' : ''}">
         <div class="pos-cart-item-header">
           <span class="pos-cart-item-name">${entry.isCustom ? '<span class="pos-custom-badge">Yig\'ma</span> ' : ''}${dName}</span>
-          <button type="button" class="pos-cart-item-del" onclick="posDeleteItem('${entryKey}')" title="O'chirish">
+          <button type="button" class="pos-cart-item-del" onclick="posDeleteItem('${safeKey}')" title="O'chirish">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
           </button>
         </div>
         <div class="pos-cart-item-bottom">
           <div class="pos-stepper" style="width: 95px; height: 28px;">
-            <button type="button" class="pos-stepper-btn" onclick="posRemoveFromCart('${entryKey}')" style="width: 26px; height: 24px; font-size: 14px;">−</button>
+            <button type="button" class="pos-stepper-btn" onclick="posRemoveFromCart('${safeKey}')" style="width: 26px; height: 24px; font-size: 14px;">−</button>
             <span class="pos-stepper-val" style="font-size: 13px;">${entry.qty}</span>
-            <button type="button" class="pos-stepper-btn" onclick="posAddToCart('${entryKey}')" style="width: 26px; height: 24px; font-size: 14px;">+</button>
+            <button type="button" class="pos-stepper-btn" onclick="posAddToCart('${safeKey}')" style="width: 26px; height: 24px; font-size: 14px;">+</button>
           </div>
           <div style="text-align: right;">
-            <div class="pos-cart-item-subtotal">${formatPrice(subtotal)}</div>
-            <div class="pos-cart-item-price">${isEdited ? `<s style="opacity: 0.6; margin-right: 4px;">${origPrice.toLocaleString()}</s>` : ''}${formatPrice(unitPrice)} / dona</div>
+            <div class="pos-cart-item-subtotal">${escapeHtml(formatPrice(subtotal))}</div>
+            <div class="pos-cart-item-price">${isEdited ? `<s style="opacity: 0.6; margin-right: 4px;">${origPrice.toLocaleString()}</s>` : ''}${escapeHtml(formatPrice(unitPrice))} / dona</div>
           </div>
         </div>
       </div>
@@ -3570,21 +3648,22 @@ function renderPosCheckoutPriceEditor() {
 
   container.innerHTML = entries.map(([entryKey, entry], idx) => {
     const d = entry.dish;
-    const dName = entry.isCustom ? d.name : getDishName(d);
+    const dName = escapeHtml(entry.isCustom ? d.name : getDishName(d));
+    const safeKey = escapeHtml(entryKey);
     const origPrice = Number(d.price || 0);
     const unitPrice = getPosItemPrice(entry);
     const subtotal = unitPrice * entry.qty;
     const isEdited = unitPrice !== origPrice;
 
     return `
-      <div class="pos-price-edit-row${isEdited ? ' edited' : ''}" id="pos-price-row-${entryKey}">
+      <div class="pos-price-edit-row${isEdited ? ' edited' : ''}" id="pos-price-row-${safeKey}">
         <div class="pos-price-edit-info">
           <div class="pos-price-edit-name">${idx + 1}. ${dName} <span class="pos-price-edit-qty">×${entry.qty}</span></div>
           <div class="pos-price-edit-meta">
-            <span id="pos-edit-orig-${entryKey}" class="pos-price-orig-badge" style="display: ${isEdited ? 'inline-flex' : 'none'};">
+            <span id="pos-edit-orig-${safeKey}" class="pos-price-orig-badge" style="display: ${isEdited ? 'inline-flex' : 'none'};">
               Asl: <s>${origPrice.toLocaleString()}</s>
             </span>
-            <span id="pos-edit-sub-${entryKey}" class="pos-price-edit-sub">= ${formatPrice(subtotal)}</span>
+            <span id="pos-edit-sub-${safeKey}" class="pos-price-edit-sub">= ${escapeHtml(formatPrice(subtotal))}</span>
           </div>
         </div>
         <div class="pos-price-edit-controls">
@@ -3594,20 +3673,20 @@ function renderPosCheckoutPriceEditor() {
             step="500"
             inputmode="numeric"
             class="pos-price-edit-input"
-            id="pos-price-input-${entryKey}"
+            id="pos-price-input-${safeKey}"
             value="${unitPrice}"
             onfocus="this.select()"
-            oninput="updatePosItemPrice('${entryKey}', this.value)"
-            onblur="finalizePosItemPrice('${entryKey}', this)"
+            oninput="updatePosItemPrice('${safeKey}', this.value)"
+            onblur="finalizePosItemPrice('${safeKey}', this)"
             onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}"
           >
           <span class="pos-price-edit-unit">so'm</span>
           <button
             type="button"
             class="pos-price-reset-btn"
-            id="pos-price-reset-${entryKey}"
+            id="pos-price-reset-${safeKey}"
             style="visibility: ${isEdited ? 'visible' : 'hidden'};"
-            onclick="resetPosItemPrice('${entryKey}')"
+            onclick="resetPosItemPrice('${safeKey}')"
             title="Asl narxga qaytarish (${origPrice.toLocaleString()} so'm)"
           >↺</button>
         </div>
@@ -3732,7 +3811,7 @@ async function submitPosOrder(e) {
   }
 
   try {
-    const res = await fetch('/api/admin/pos/order', {
+    const res = await apiFetch('/api/admin/pos/order', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -3776,6 +3855,7 @@ async function submitPosOrder(e) {
       showToast(data.error || `Xatolik yuz berdi (${res.status})`, "error");
     }
   } catch (err) {
+    if (err && err.isUnauthorized) return;
     console.error("POS order submit error:", err);
     showToast("Server bilan aloqa xatosi!", "error");
   } finally {
@@ -3792,13 +3872,18 @@ function getReceiptDensityClass(itemsCount) {
   return '';
 }
 
+function getSafeReceiptFont() {
+  const raw = state.receiptFont || localStorage.getItem('bitepoint_receipt_font') || 'bosma';
+  return ['bosma', 'hand', 'mono'].includes(raw) ? raw : 'bosma';
+}
+
 function openPrintReceiptModal(order) {
   state.currentReceiptOrder = order;
   const modal = document.getElementById('print-receipt-modal-overlay');
   const preview = document.getElementById('receipt-preview-content');
   if (!modal || !preview) return;
 
-  const curFont = state.receiptFont || localStorage.getItem('bitepoint_receipt_font') || 'bosma';
+  const curFont = getSafeReceiptFont();
   state.receiptFont = curFont;
 
   const densityClass = getReceiptDensityClass((order.items || []).length);
@@ -3863,18 +3948,18 @@ function closePrintReceiptModal() {
 function generateKitchenTicketHtml(order) {
   const items = order.items || [];
   let totalDishes = 0;
-  items.forEach(it => { totalDishes += (it.quantity || 1); });
+  items.forEach(it => { totalDishes += (Number(it.quantity) || 1); });
 
   return `
     <div class="thermal-header-row">
       <span class="thermal-slip-title">OSHXONA CHEKI</span>
-      <span class="thermal-order-num">#${order.daily_id || order.id}</span>
+      <span class="thermal-order-num">#${escapeHtml(order.daily_id || order.id)}</span>
     </div>
     <div class="thermal-divider-double"></div>
     <div class="thermal-meta">
-      <div><b>${order.date_str} ${order.time_str}</b> | ${order.order_type || 'Yetkazib berish'}</div>
-      <div><b>Mijoz:</b> ${order.customer_name || 'Mijoz'} (${order.phone || '—'})</div>
-      ${order.address ? `<div class="thermal-addr"><b>Manzil:</b> ${order.address}</div>` : ''}
+      <div><b>${escapeHtml(order.date_str)} ${escapeHtml(order.time_str)}</b> | ${escapeHtml(order.order_type || 'Yetkazib berish')}</div>
+      <div><b>Mijoz:</b> ${escapeHtml(order.customer_name || 'Mijoz')} (${escapeHtml(order.phone || '—')})</div>
+      ${order.address ? `<div class="thermal-addr"><b>Manzil:</b> ${escapeHtml(order.address)}</div>` : ''}
     </div>
     <div class="thermal-divider"></div>
     <div class="thermal-col-head">
@@ -3884,8 +3969,8 @@ function generateKitchenTicketHtml(order) {
     <div class="thermal-items-list">
       ${items.map((it, idx) => `
         <div class="thermal-item-row kitchen-row">
-          <span class="thermal-item-name">${idx + 1}. ${it.name}</span>
-          <span class="thermal-qty-badge">x${it.quantity}</span>
+          <span class="thermal-item-name">${idx + 1}. ${escapeHtml(it.name)}</span>
+          <span class="thermal-qty-badge">x${escapeHtml(it.quantity)}</span>
         </div>
       `).join('')}
     </div>
@@ -3895,7 +3980,7 @@ function generateKitchenTicketHtml(order) {
       <span>${totalDishes} ta</span>
     </div>
     ${order.comment ? `
-      <div class="thermal-comment-box">IZOH: ${order.comment}</div>
+      <div class="thermal-comment-box">IZOH: ${escapeHtml(order.comment)}</div>
     ` : ''}
     <div class="thermal-footer-note">*** TAYYORLASH UCHUN ***</div>
   `;
@@ -3904,19 +3989,19 @@ function generateKitchenTicketHtml(order) {
 function generateCustomerReceiptHtml(order) {
   const items = order.items || [];
   let totalDishes = 0;
-  items.forEach(it => { totalDishes += (it.quantity || 1); });
+  items.forEach(it => { totalDishes += (Number(it.quantity) || 1); });
 
   return `
     <div class="thermal-header-row">
-      <span class="thermal-slip-title">${order.restaurant_name || 'CITY MILLIY TAOMLAR'}</span>
-      <span class="thermal-order-num">#${order.daily_id || order.id}</span>
+      <span class="thermal-slip-title">${escapeHtml(order.restaurant_name || 'CITY MILLIY TAOMLAR')}</span>
+      <span class="thermal-order-num">#${escapeHtml(order.daily_id || order.id)}</span>
     </div>
-    ${order.restaurant_phone ? `<div class="thermal-slip-sub">Tel: ${order.restaurant_phone}</div>` : ''}
+    ${order.restaurant_phone ? `<div class="thermal-slip-sub">Tel: ${escapeHtml(order.restaurant_phone)}</div>` : ''}
     <div class="thermal-divider-double"></div>
     <div class="thermal-meta">
-      <div><b>${order.date_str} ${order.time_str}</b> | ${order.order_type || 'Yetkazib berish'} | <b>${order.payment_method || 'Naqd'}</b></div>
-      <div><b>Mijoz:</b> ${order.customer_name || 'Mijoz'} (${order.phone || '—'})</div>
-      ${order.address ? `<div class="thermal-addr"><b>Manzil:</b> ${order.address}</div>` : ''}
+      <div><b>${escapeHtml(order.date_str)} ${escapeHtml(order.time_str)}</b> | ${escapeHtml(order.order_type || 'Yetkazib berish')} | <b>${escapeHtml(order.payment_method || 'Naqd')}</b></div>
+      <div><b>Mijoz:</b> ${escapeHtml(order.customer_name || 'Mijoz')} (${escapeHtml(order.phone || '—')})</div>
+      ${order.address ? `<div class="thermal-addr"><b>Manzil:</b> ${escapeHtml(order.address)}</div>` : ''}
     </div>
     <div class="thermal-divider"></div>
     <div class="thermal-col-head customer-cols">
@@ -3926,11 +4011,11 @@ function generateCustomerReceiptHtml(order) {
     </div>
     <div class="thermal-items-list">
       ${items.map((it, idx) => {
-        const sub = (it.price || 0) * (it.quantity || 1);
+        const sub = (Number(it.price) || 0) * (Number(it.quantity) || 1);
         return `
           <div class="thermal-item-row customer-row">
-            <span class="thermal-item-name">${idx + 1}. ${it.name}</span>
-            <span class="thermal-item-qty">${it.quantity}x</span>
+            <span class="thermal-item-name">${idx + 1}. ${escapeHtml(it.name)}</span>
+            <span class="thermal-item-qty">${escapeHtml(it.quantity)}x</span>
             <span class="thermal-item-sum">${sub.toLocaleString()}</span>
           </div>
         `;
@@ -3939,7 +4024,7 @@ function generateCustomerReceiptHtml(order) {
     <div class="thermal-divider"></div>
     <div class="thermal-grand-total">
       <span>JAMI (${totalDishes} ta):</span>
-      <span>${(order.total_amount || 0).toLocaleString()} so'm</span>
+      <span>${Number(order.total_amount || 0).toLocaleString()} so'm</span>
     </div>
     <div class="thermal-footer-note">Xaridingiz uchun rahmat! Yoqimli ishtaha!</div>
   `;
@@ -3954,7 +4039,7 @@ function printThermalReceipt(which = 'both') {
   const printArea = document.getElementById('thermal-receipt-print-area');
   if (!printArea) return;
 
-  const curFont = state.receiptFont || localStorage.getItem('bitepoint_receipt_font') || 'bosma';
+  const curFont = getSafeReceiptFont();
   const densityClass = getReceiptDensityClass((order.items || []).length);
   const kitchenHtml = generateKitchenTicketHtml(order);
   const customerHtml = generateCustomerReceiptHtml(order);
@@ -3983,7 +4068,7 @@ function printThermalReceipt(which = 'both') {
 async function printOrderReceipt(orderId) {
   try {
     showToast("Chek tayyorlanmoqda...", "info");
-    const res = await fetch(`/api/admin/orders/${orderId}/receipt`);
+    const res = await apiFetch(`/api/admin/orders/${orderId}/receipt`);
     const data = await res.json();
     if (data.success && data.order) {
       openPrintReceiptModal(data.order);
@@ -3991,6 +4076,7 @@ async function printOrderReceipt(orderId) {
       showToast(data.error || "Chekni yuklab bo'lmadi", "error");
     }
   } catch (err) {
+    if (err && err.isUnauthorized) return;
     console.error("Print order error:", err);
     showToast("Server xatosi!", "error");
   }

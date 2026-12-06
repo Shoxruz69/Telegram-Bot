@@ -1,4 +1,5 @@
 import os
+import time
 import requests
 import json
 import threading
@@ -30,8 +31,135 @@ def get_primary_bot_token():
     return PRIMARY_BOT_TOKEN
 
 app = Flask(__name__)
-app.config['SECRET_KEY'] = 'super-secret-restaurant-key'
+app.config['SECRET_KEY'] = os.getenv('SECRET_KEY') or 'super-secret-restaurant-key'
 app.config['FLASK_ADMIN_SWATCH'] = 'flatly'
+
+_is_production = bool(
+    os.getenv('RENDER')
+    or os.getenv('RENDER_EXTERNAL_URL')
+    or os.getenv('FLASK_ENV', '').lower() == 'production'
+    or os.getenv('ENV', '').lower() == 'production'
+)
+_cookie_secure_env = os.getenv('SESSION_COOKIE_SECURE', '').strip().lower()
+app.config['SESSION_COOKIE_HTTPONLY'] = True
+app.config['SESSION_COOKIE_SECURE'] = (
+    _cookie_secure_env in ('1', 'true', 'yes') if _cookie_secure_env else _is_production
+)
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+
+
+@app.after_request
+def add_security_headers(response):
+    if request.path.startswith('/webapp'):
+        # Allow Telegram Mini App iframe embedding on official Telegram Web origins only
+        response.headers.setdefault(
+            'Content-Security-Policy',
+            'frame-ancestors https://web.telegram.org https://*.telegram.org'
+        )
+    else:
+        response.headers.setdefault('X-Frame-Options', 'DENY')
+    response.headers.setdefault('X-Content-Type-Options', 'nosniff')
+    response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
+    response.headers.setdefault('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
+    return response
+
+
+@app.route('/robots.txt')
+def robots_txt():
+    return app.response_class("User-agent: *\nDisallow: /\n", mimetype='text/plain')
+
+
+def login_required(f):
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if not session.get('logged_in') and not session.get('user_type'):
+            if request.path.startswith('/api/'):
+                return jsonify({'error': 'Unauthorized'}), 401
+            return redirect(url_for('login_view', next=request.path))
+        return f(*args, **kwargs)
+    return decorated_function
+
+
+# --- Login Rate-Limiting & Open-Redirect Protection ---
+_login_rate_lock = threading.Lock()
+_login_attempts = {}  # { ip: {'timestamps': [float], 'locked_until': float} }
+LOGIN_MAX_ATTEMPTS = 5
+LOGIN_LOCKOUT_SECONDS = 15 * 60
+
+
+def get_client_ip():
+    xff = request.headers.get('X-Forwarded-For', '').strip()
+    if xff:
+        return xff.split(',')[0].strip()
+    return request.remote_addr or 'unknown'
+
+
+def _prune_login_attempts(now):
+    if len(_login_attempts) > 2000:
+        stale = [
+            ip for ip, rec in _login_attempts.items()
+            if rec.get('locked_until', 0) <= now
+            and not [ts for ts in rec.get('timestamps', []) if now - ts < LOGIN_LOCKOUT_SECONDS]
+        ]
+        for ip in stale:
+            _login_attempts.pop(ip, None)
+
+
+def check_login_rate_limit(ip):
+    """Agar IP bloklangan bo'lsa (qolgan soniyalar > 0), qolgan soniyani qaytaradi."""
+    now = time.time()
+    with _login_rate_lock:
+        rec = _login_attempts.get(ip)
+        if not rec:
+            return 0
+        locked_until = rec.get('locked_until', 0)
+        if now < locked_until:
+            return max(1, int(locked_until - now))
+        # Blok muddati o'tgan bo'lsa tozalash
+        if locked_until and now >= locked_until:
+            rec['locked_until'] = 0
+            rec['timestamps'] = [ts for ts in rec.get('timestamps', []) if now - ts < LOGIN_LOCKOUT_SECONDS]
+        return 0
+
+
+def record_failed_login(ip):
+    """Noto'g'ri urinishni qayd etadi. Bloklanganda qolgan soniyani qaytaradi."""
+    now = time.time()
+    with _login_rate_lock:
+        _prune_login_attempts(now)
+        rec = _login_attempts.setdefault(ip, {'timestamps': [], 'locked_until': 0})
+        recent = [ts for ts in rec.get('timestamps', []) if now - ts < LOGIN_LOCKOUT_SECONDS]
+        recent.append(now)
+        rec['timestamps'] = recent
+        if len(recent) >= LOGIN_MAX_ATTEMPTS:
+            rec['locked_until'] = now + LOGIN_LOCKOUT_SECONDS
+            return LOGIN_LOCKOUT_SECONDS
+        return 0
+
+
+def clear_failed_logins(ip):
+    with _login_rate_lock:
+        _login_attempts.pop(ip, None)
+
+
+def get_safe_redirect(next_url, default='/admin'):
+    """Faqat ichki '/' bilan boshlanadigan xavfsiz yo'llarga ruxsat beradi (Open Redirect himoyasi)."""
+    if not next_url:
+        return default
+    candidate = str(next_url).strip()
+    if (
+        not candidate.startswith('/')
+        or candidate.startswith('//')
+        or '\\' in candidate
+        or any(ch in candidate for ch in ('\r', '\n', '\t'))
+    ):
+        return default
+    parsed = urllib.parse.urlsplit(candidate)
+    if parsed.scheme or parsed.netloc:
+        return default
+    if parsed.path in ('/login', '/logout'):
+        return default
+    return candidate
 
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
@@ -889,6 +1017,7 @@ def translate_text(text, target_lang):
 
 
 @app.route('/api/admin/translate', methods=['POST'])
+@login_required
 def api_admin_translate():
     data = request.get_json(force=True, silent=True) or request.form.to_dict() or {}
     text = (data.get('text') or '').strip()
@@ -1607,14 +1736,6 @@ def send_telegram_order_status_update(user_id, order_id, status, payment_method,
 
 # --- Auth & Session Helperlari ---
 
-def login_required(f):
-    @wraps(f)
-    def decorated_function(*args, **kwargs):
-        if not session.get('logged_in') and not session.get('user_type'):
-            return redirect(url_for('login_view', next=request.path))
-        return f(*args, **kwargs)
-    return decorated_function
-
 def get_current_tenant():
     t_id = session.get('tenant_id')
     if t_id:
@@ -1657,15 +1778,40 @@ def sync_tenants_backup_json():
 def login_view():
     if request.method == 'GET':
         if session.get('logged_in') or session.get('user_type'):
-            return redirect('/admin')
+            return redirect(get_safe_redirect(request.args.get('next', '')))
         return render_template('login.html')
+
+    client_ip = get_client_ip()
+    retry_after = check_login_rate_limit(client_ip)
+    if retry_after > 0:
+        rem_min = max(1, (retry_after + 59) // 60)
+        resp = jsonify({
+            'success': False,
+            'error': f"Juda ko'p noto'g'ri urinish! {rem_min} daqiqadan so'ng qayta urinib ko'ring.",
+            'retry_after': retry_after
+        })
+        resp.headers['Retry-After'] = str(retry_after)
+        return resp, 429
 
     data = request.get_json(silent=True) or request.form.to_dict() or {}
     pin = str(data.get('pin', '')).strip()
     username = str(data.get('username', '')).strip()
     password = str(data.get('password', '')).strip()
-    next_url = str(data.get('next', '')).strip()
-    safe_redirect = next_url if (next_url.startswith('/') and not next_url.startswith('//') and next_url != '/login') else '/admin'
+    next_url = str(data.get('next', '') or request.args.get('next', '')).strip()
+    safe_redirect = get_safe_redirect(next_url, default='/admin')
+
+    def _fail_login(default_msg="PIN-kod noto'g'ri!"):
+        locked_secs = record_failed_login(client_ip)
+        if locked_secs > 0:
+            rem_min = max(1, (locked_secs + 59) // 60)
+            resp = jsonify({
+                'success': False,
+                'error': f"5 marta noto'g'ri PIN kiritildi! {rem_min} daqiqaga bloklandi.",
+                'retry_after': locked_secs
+            })
+            resp.headers['Retry-After'] = str(locked_secs)
+            return resp, 429
+        return jsonify({'success': False, 'error': default_msg}), 401
 
     # 4-xonali PIN-kod orqali kirish (asosiy rejim)
     if pin or (password and not username):
@@ -1677,6 +1823,7 @@ def login_view():
         if t and t.check_password(code):
             if not t.is_active:
                 return jsonify({'success': False, 'error': "Ushbu admin hisobi faoliyati to'xtatilgan yoki bloklangan!"}), 403
+            clear_failed_logins(client_ip)
             session.clear()
             session['logged_in'] = True
             session['user_type'] = 'admin'
@@ -1686,7 +1833,7 @@ def login_view():
             session['username'] = t.admin_username
             return jsonify({'success': True, 'redirect': safe_redirect, 'user_type': 'admin'})
 
-        return jsonify({'success': False, 'error': "PIN-kod noto'g'ri!"}), 401
+        return _fail_login("PIN-kod noto'g'ri!")
 
     if not username or not password:
         return jsonify({'success': False, 'error': '4 xonali PIN-kodni kiriting!'}), 400
@@ -1701,6 +1848,7 @@ def login_view():
     if t and t.check_password(password):
         if not t.is_active:
             return jsonify({'success': False, 'error': "Ushbu admin hisobi faoliyati to'xtatilgan yoki bloklangan!"}), 403
+        clear_failed_logins(client_ip)
         session.clear()
         session['logged_in'] = True
         session['user_type'] = 'admin'
@@ -1710,7 +1858,7 @@ def login_view():
         session['username'] = t.admin_username
         return jsonify({'success': True, 'redirect': safe_redirect, 'user_type': 'admin'})
 
-    return jsonify({'success': False, 'error': "PIN-kod noto'g'ri!"}), 401
+    return _fail_login("PIN-kod noto'g'ri!")
 
 
 @app.route('/logout')
@@ -3030,6 +3178,7 @@ def api_admin_stats():
 
 
 @app.route('/api/admin/upload_image', methods=['POST'])
+@login_required
 def api_admin_upload_image():
     if 'image' not in request.files:
         return jsonify({'success': False, 'error': 'Rasm tanlanmagan'}), 400
