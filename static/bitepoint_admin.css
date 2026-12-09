@@ -3522,13 +3522,21 @@ body.light-theme .pos-builder-total-val {
   background: #FFFFFF;
   color: #000000;
   padding: 9px 10px;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  font-size: 11px;
-  line-height: 1.2;
+  font-family: 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1.25;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
   border-radius: 4px;
   margin-bottom: 12px;
-  -webkit-font-smoothing: antialiased;
+  -webkit-font-smoothing: none;
+}
+
+.thermal-paper-slip,
+.thermal-paper-slip * {
+  color: #000000 !important;
+  font-weight: 900 !important;
+  -webkit-text-stroke: 0.35px #000000;
 }
 
 .thermal-paper-slip * {
@@ -3903,16 +3911,17 @@ body.light-theme .courier-msg-preview {
   align-items: baseline;
   gap: 8px;
   padding: 2.5px 0;
-  font-size: 11px;
-}
-
-.z-report-kv-row.strong {
   font-size: 12px;
   font-weight: 900;
 }
 
+.z-report-kv-row.strong {
+  font-size: 13.5px;
+  font-weight: 900;
+}
+
 .z-report-section-title {
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 900;
   text-transform: uppercase;
   letter-spacing: 0.4px;
@@ -4202,28 +4211,29 @@ body:not(.light-theme) input[type="file"].form-input::file-selector-button:hover
 }
 
 .thermal-slip-title {
-  font-size: 13px;
+  font-size: 14.5px;
   font-weight: 900;
   letter-spacing: 0.2px;
   line-height: 1.15;
 }
 
 .thermal-order-num {
-  font-size: 15px;
+  font-size: 16.5px;
   font-weight: 900;
   letter-spacing: 0.3px;
   white-space: nowrap;
 }
 
 .thermal-slip-sub {
-  font-size: 10px;
-  font-weight: 600;
-  margin-top: 1px;
+  font-size: 11.5px;
+  font-weight: 900;
+  margin-top: 2px;
 }
 
 .thermal-meta {
-  font-size: 10px;
-  line-height: 1.25;
+  font-size: 11.5px;
+  font-weight: 900;
+  line-height: 1.3;
 }
 
 .thermal-addr {
@@ -4231,12 +4241,12 @@ body:not(.light-theme) input[type="file"].form-input::file-selector-button:hover
 }
 
 .thermal-divider {
-  border-top: 1px dashed #000000;
+  border-top: 1.5px dashed #000000;
   margin: 4px 0;
 }
 
 .thermal-divider-double {
-  border-top: 1.5px solid #000000;
+  border-top: 2px solid #000000;
   margin: 4px 0;
 }
 
@@ -4245,8 +4255,8 @@ body:not(.light-theme) input[type="file"].form-input::file-selector-button:hover
   justify-content: space-between;
   align-items: center;
   font-weight: 900;
-  font-size: 10px;
-  border-bottom: 1.5px solid #000000;
+  font-size: 11px;
+  border-bottom: 2px solid #000000;
   padding-bottom: 2px;
   margin-bottom: 2px;
   gap: 4px;
@@ -4257,12 +4267,12 @@ body:not(.light-theme) input[type="file"].form-input::file-selector-button:hover
 }
 
 .thermal-col-head.customer-cols .col-qty {
-  width: 28px;
+  width: 32px;
   text-align: center;
 }
 
 .thermal-col-head.customer-cols .col-sum {
-  width: 62px;
+  width: 68px;
   text-align: right;
 }
 
@@ -4276,10 +4286,11 @@ body:not(.light-theme) input[type="file"].form-input::file-selector-button:hover
   justify-content: space-between;
   align-items: baseline;
   gap: 4px;
-  padding: 2px 0;
-  border-bottom: 1px dotted #bbbbbb;
-  font-size: 11px;
-  line-height: 1.15;
+  padding: 2.5px 0;
+  border-bottom: 1px dashed #000000;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1.2;
 }
 
 .thermal-item-row:last-child {
@@ -4289,22 +4300,23 @@ body:not(.light-theme) input[type="file"].form-input::file-selector-button:hover
 .thermal-item-name {
   flex: 1;
   min-width: 0;
-  font-weight: 700;
+  font-weight: 900;
   word-break: break-word;
 }
 
 .thermal-item-row.kitchen-row {
   align-items: center;
-  font-size: 11.5px;
-  font-weight: 800;
+  font-size: 13px;
+  font-weight: 900;
 }
 
 .thermal-paper-slip .thermal-qty-badge {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 900;
   background: #000000;
   color: #FFFFFF !important;
-  padding: 0 5px;
+  -webkit-text-stroke: 0px transparent !important;
+  padding: 1px 6px;
   border-radius: 3px;
   white-space: nowrap;
   flex-shrink: 0;
@@ -4312,17 +4324,17 @@ body:not(.light-theme) input[type="file"].form-input::file-selector-button:hover
 }
 
 .thermal-item-qty {
-  width: 28px;
+  width: 32px;
   text-align: center;
-  font-weight: 800;
+  font-weight: 900;
   white-space: nowrap;
   flex-shrink: 0;
 }
 
 .thermal-item-sum {
-  width: 62px;
+  width: 68px;
   text-align: right;
-  font-weight: 800;
+  font-weight: 900;
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -4331,56 +4343,56 @@ body:not(.light-theme) input[type="file"].form-input::file-selector-button:hover
   display: flex;
   justify-content: space-between;
   font-weight: 900;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .thermal-grand-total {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  font-size: 13px;
+  font-size: 14.5px;
   font-weight: 900;
-  padding: 3px 0;
-  border-top: 1.5px solid #000000;
-  border-bottom: 1.5px solid #000000;
-  margin: 2px 0;
+  padding: 4px 0;
+  border-top: 2px solid #000000;
+  border-bottom: 2px solid #000000;
+  margin: 3px 0;
 }
 
 .thermal-comment-box {
-  border: 1.5px dashed #000000;
-  padding: 3px 5px;
+  border: 2px dashed #000000;
+  padding: 4px 6px;
   margin: 4px 0 2px;
-  font-weight: 800;
-  font-size: 10px;
-  line-height: 1.15;
+  font-weight: 900;
+  font-size: 11.5px;
+  line-height: 1.2;
 }
 
 .thermal-footer-note {
   text-align: center;
-  font-weight: 700;
-  font-size: 9.5px;
-  margin-top: 3px;
+  font-weight: 900;
+  font-size: 11px;
+  margin-top: 4px;
   letter-spacing: 0.2px;
 }
 
 /* Auto-compact mode for 10-17 items */
 .thermal-paper-slip.thermal-compact {
   padding: 6px 8px;
-  font-size: 10px;
-  line-height: 1.12;
+  font-size: 11px;
+  line-height: 1.15;
 }
 
 .thermal-paper-slip.thermal-compact .thermal-slip-title {
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .thermal-paper-slip.thermal-compact .thermal-order-num {
-  font-size: 13.5px;
+  font-size: 14.5px;
 }
 
 .thermal-paper-slip.thermal-compact .thermal-meta {
-  font-size: 9.5px;
-  line-height: 1.15;
+  font-size: 10.5px;
+  line-height: 1.2;
 }
 
 .thermal-paper-slip.thermal-compact .thermal-divider,
@@ -4390,43 +4402,43 @@ body:not(.light-theme) input[type="file"].form-input::file-selector-button:hover
 
 .thermal-paper-slip.thermal-compact .thermal-item-row {
   padding: 1.5px 0;
-  font-size: 10px;
-  line-height: 1.1;
+  font-size: 11px;
+  line-height: 1.15;
 }
 
 .thermal-paper-slip.thermal-compact .thermal-item-row.kitchen-row {
-  font-size: 10.5px;
+  font-size: 11.5px;
 }
 
 .thermal-paper-slip.thermal-compact .thermal-qty-badge {
-  font-size: 10px;
-  padding: 0 4px;
+  font-size: 11px;
+  padding: 0 5px;
 }
 
 .thermal-paper-slip.thermal-compact .thermal-grand-total {
-  font-size: 12px;
-  padding: 2px 0;
+  font-size: 13px;
+  padding: 2.5px 0;
 }
 
 /* Ultra-compact mode for 18-30+ items */
 .thermal-paper-slip.thermal-ultra-compact {
   padding: 5px 7px;
-  font-size: 9.5px;
-  line-height: 1.06;
+  font-size: 10.5px;
+  line-height: 1.1;
 }
 
 .thermal-paper-slip.thermal-ultra-compact .thermal-slip-title {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .thermal-paper-slip.thermal-ultra-compact .thermal-order-num {
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 
 .thermal-paper-slip.thermal-ultra-compact .thermal-meta,
 .thermal-paper-slip.thermal-ultra-compact .thermal-slip-sub {
-  font-size: 9px;
-  line-height: 1.1;
+  font-size: 10px;
+  line-height: 1.15;
 }
 
 .thermal-paper-slip.thermal-ultra-compact .thermal-divider,
@@ -4435,46 +4447,46 @@ body:not(.light-theme) input[type="file"].form-input::file-selector-button:hover
 }
 
 .thermal-paper-slip.thermal-ultra-compact .thermal-col-head {
-  font-size: 9px;
-  padding-bottom: 1px;
-  margin-bottom: 1px;
+  font-size: 10px;
+  padding-bottom: 1.5px;
+  margin-bottom: 1.5px;
 }
 
 .thermal-paper-slip.thermal-ultra-compact .thermal-item-row {
-  padding: 1px 0;
-  font-size: 9.2px;
-  line-height: 1.05;
+  padding: 1.5px 0;
+  font-size: 10px;
+  line-height: 1.1;
   border-bottom: none;
 }
 
 .thermal-paper-slip.thermal-ultra-compact .thermal-item-row.kitchen-row {
-  font-size: 9.5px;
+  font-size: 10.5px;
 }
 
 .thermal-paper-slip.thermal-ultra-compact .thermal-qty-badge {
-  font-size: 9px;
-  padding: 0 3.5px;
-  line-height: 1.2;
+  font-size: 10px;
+  padding: 0 4px;
+  line-height: 1.25;
 }
 
 .thermal-paper-slip.thermal-ultra-compact .thermal-grand-total,
 .thermal-paper-slip.thermal-ultra-compact .thermal-total-row {
-  font-size: 11px;
+  font-size: 12px;
   padding: 2px 0;
 }
 
 .thermal-paper-slip.thermal-ultra-compact .thermal-footer-note {
-  font-size: 8.5px;
+  font-size: 9.5px;
   margin-top: 2px;
 }
 
 .thermal-cut-mark {
   text-align: center;
-  font-size: 10px;
+  font-size: 11px;
   margin: 6px 0 4px;
-  color: #333 !important;
+  color: #000000 !important;
   letter-spacing: 1.5px;
-  font-weight: 700;
+  font-weight: 900;
 }
 
 /* Print CSS */
@@ -4487,11 +4499,16 @@ body:not(.light-theme) input[type="file"].form-input::file-selector-button:hover
   #thermal-receipt-print-area * {
     visibility: visible !important;
     color: #000000 !important;
+    font-weight: 900 !important;
+    -webkit-text-stroke: 0.35px #000000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   #thermal-receipt-print-area .thermal-qty-badge {
     background: #000000 !important;
     color: #FFFFFF !important;
+    -webkit-text-stroke: 0px transparent !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
