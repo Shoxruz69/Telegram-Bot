@@ -27,9 +27,13 @@ pg_pool = None
 async def get_db():
     global pg_pool
     if not pg_pool:
-        db_url = os.getenv("DATABASE_URL")
-        if db_url and db_url.startswith("postgres://"):
-            db_url = db_url.replace("postgres://", "postgresql://", 1)
+        db_url = (os.getenv("DATABASE_URL") or "").strip()
+        if db_url.startswith("postgres://"):
+            db_url = "postgresql://" + db_url[len("postgres://"):]
+        elif db_url.startswith("postgresql+psycopg2://"):
+            db_url = "postgresql://" + db_url[len("postgresql+psycopg2://"):]
+        elif db_url.startswith("postgresql+psycopg://"):
+            db_url = "postgresql://" + db_url[len("postgresql+psycopg://"):]
         pg_pool = await asyncpg.create_pool(db_url, statement_cache_size=0)
     
     async with pg_pool.acquire() as conn:

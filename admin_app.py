@@ -185,7 +185,11 @@ from sqlalchemy.engine import Engine
 raw_db_url = os.getenv("DATABASE_URL", "").strip()
 if raw_db_url:
     if raw_db_url.startswith("postgres://"):
-        raw_db_url = raw_db_url.replace("postgres://", "postgresql://", 1)
+        raw_db_url = "postgresql+psycopg2://" + raw_db_url[len("postgres://"):]
+    elif raw_db_url.startswith("postgresql://"):
+        raw_db_url = "postgresql+psycopg2://" + raw_db_url[len("postgresql://"):]
+    elif raw_db_url.startswith("postgresql+psycopg://"):
+        raw_db_url = "postgresql+psycopg2://" + raw_db_url[len("postgresql+psycopg://"):]
     app.config['SQLALCHEMY_DATABASE_URI'] = raw_db_url
     app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
         'pool_pre_ping': True,
