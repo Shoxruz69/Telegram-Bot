@@ -181,13 +181,16 @@ def get_safe_redirect(next_url, default='/admin'):
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
 
-# Baza sozlamalari (Render PostgreSQL yoki SQLite)
+# Baza sozlamalari (Render/Neon PostgreSQL yoki SQLite)
 raw_db_url = os.getenv("DATABASE_URL", "").strip()
 if raw_db_url:
     if raw_db_url.startswith("postgres://"):
         raw_db_url = raw_db_url.replace("postgres://", "postgresql://", 1)
     app.config['SQLALCHEMY_DATABASE_URI'] = raw_db_url
-    app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {}
+    app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
+        'pool_pre_ping': True,
+        'pool_recycle': 300,
+    }
 else:
     db_path = os.path.join(os.path.dirname(__file__), 'database', 'restaurant.db')
     app.config['SQLALCHEMY_DATABASE_URI'] = f'sqlite:///{db_path}?timeout=30'
@@ -195,15 +198,16 @@ else:
 
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
-@event.listens_for(Engine, "connect")
-def set_sqlite_pragma(dbapi_connection, connection_record):
-    try:
-        cursor = dbapi_connection.cursor()
-        cursor.execute("PRAGMA journal_mode=WAL")
-        cursor.execute("PRAGMA busy_timeout=30000")
-        cursor.close()
-    except Exception:
-        pass
+if not raw_db_url:
+    @event.listens_for(Engine, "connect")
+    def set_sqlite_pragma(dbapi_connection, connection_record):
+        try:
+            cursor = dbapi_connection.cursor()
+            cursor.execute("PRAGMA journal_mode=WAL")
+            cursor.execute("PRAGMA busy_timeout=30000")
+            cursor.close()
+        except Exception:
+            pass
 
 db = SQLAlchemy(app)
 
@@ -236,7 +240,7 @@ class Tenant(db.Model):
 class User(db.Model):
     __tablename__ = 'users'
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
-    user_id = db.Column(db.Integer, index=True)
+    user_id = db.Column(db.BigInteger, index=True)
     tenant_id = db.Column(db.Integer, default=1, index=True)
     phone = db.Column(db.String(50))
     latitude = db.Column(db.Float)
@@ -297,7 +301,7 @@ class Cart(db.Model):
     __tablename__ = 'cart'
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     tenant_id = db.Column(db.Integer, default=1)
-    user_id = db.Column(db.Integer)
+    user_id = db.Column(db.BigInteger)
     item_id = db.Column(db.Integer, db.ForeignKey('menu.id'))
     quantity = db.Column(db.Integer)
     user = db.relationship(
@@ -396,7 +400,7 @@ class Order(db.Model):
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     tenant_id = db.Column(db.Integer, default=1)
     daily_id = db.Column(db.Integer, default=1) # Har kunlik/soatlik 1, 2, 3... tartib raqam
-    user_id = db.Column(db.Integer)
+    user_id = db.Column(db.BigInteger)
     status = db.Column(db.String(50), default="Kutilmoqda")
     payment_method = db.Column(db.String(50))
     receipt_image = db.Column(db.String(500))
@@ -429,6 +433,16 @@ class BotCommand(db.Model):
 
     def __repr__(self):
         return f"/{self.command}"
+
+
+class MediaFile(db.Model):
+    """Yuklangan taom va xabar rasmlarini bazada doimiy saqlash (ephemeral diskda o'chmasligi uchun)"""
+    __tablename__ = 'media_files'
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    filename = db.Column(db.String(255), unique=True, nullable=False, index=True)
+    content_type = db.Column(db.String(100), default='image/jpeg')
+    data = db.Column(db.LargeBinary, nullable=False)
+    created_at = db.Column(db.DateTime, server_default=db.func.now())
 
 # --- Jadvallarni yaratish va Auto-migration ---
 with app.app_context():
@@ -616,7 +630,8 @@ with app.app_context():
                 try:
                     from city_menu_data import MENU_VERSION, CATEGORIES, MENU_ITEMS, get_image_url
                     cur_ver = t1.menu_version or 0
-                    if cur_ver < 20261205:
+                    existing_menu_count = Menu.query.filter_by(tenant_id=1).count()
+                    if cur_ver < 20261205 and existing_menu_count == 0:
                         print(f"[Menu Sync]: Updating Tenant 1 menu to version {MENU_VERSION} ({len(CATEGORIES)} categories, {len(MENU_ITEMS)} items)...")
                         Cart.query.filter_by(tenant_id=1).delete(synchronize_session=False)
                         Promotion.query.filter_by(tenant_id=1).update(
@@ -3490,6 +3505,26 @@ def api_admin_stats():
     })
 
 
+@app.route('/media/<path:filename>')
+def serve_media_file(filename):
+    safe_name = os.path.basename(filename)
+    media = MediaFile.query.filter_by(filename=safe_name).first()
+    if media and media.data:
+        resp = app.response_class(media.data, mimetype=media.content_type or 'image/jpeg')
+        resp.headers['Cache-Control'] = 'public, max-age=31536000, immutable'
+        return resp
+    disk_path = os.path.join(app.root_path, 'static', 'uploads', 'menu', safe_name)
+    if os.path.isfile(disk_path):
+        with open(disk_path, 'rb') as f:
+            raw = f.read()
+        ext = os.path.splitext(safe_name)[1].lower()
+        mime = 'image/png' if ext == '.png' else ('image/webp' if ext == '.webp' else 'image/jpeg')
+        resp = app.response_class(raw, mimetype=mime)
+        resp.headers['Cache-Control'] = 'public, max-age=31536000, immutable'
+        return resp
+    return jsonify({'error': 'Not found'}), 404
+
+
 @app.route('/api/admin/upload_image', methods=['POST'])
 @login_required
 def api_admin_upload_image():
@@ -3500,11 +3535,32 @@ def api_admin_upload_image():
         return jsonify({'success': False, 'error': 'Fayl nomi bo\'sh'}), 400
 
     filename = str(uuid.uuid4())[:8] + "_" + secure_filename(file.filename or 'food.jpg')
-    menu_dir = os.path.join(app.root_path, 'static', 'uploads', 'menu')
-    os.makedirs(menu_dir, exist_ok=True)
-    file_path = os.path.join(menu_dir, filename)
-    file.save(file_path)
-    return jsonify({'success': True, 'image_url': f'/static/uploads/menu/{filename}'})
+    raw_bytes = file.read()
+    if not raw_bytes:
+        return jsonify({'success': False, 'error': 'Rasm fayli bo\'sh'}), 400
+
+    content_type = file.mimetype or 'image/jpeg'
+    if not content_type.startswith('image/'):
+        content_type = 'image/jpeg'
+
+    # Save to DB permanently (survives Render restarts/redeploys)
+    try:
+        db.session.add(MediaFile(filename=filename, content_type=content_type, data=raw_bytes))
+        db.session.commit()
+    except Exception as mfe:
+        db.session.rollback()
+        print(f"[MediaFile save note]: {mfe}")
+
+    # Also save local copy for disk fallback
+    try:
+        menu_dir = os.path.join(app.root_path, 'static', 'uploads', 'menu')
+        os.makedirs(menu_dir, exist_ok=True)
+        with open(os.path.join(menu_dir, filename), 'wb') as f:
+            f.write(raw_bytes)
+    except Exception as fse:
+        print(f"[Upload disk write note]: {fse}")
+
+    return jsonify({'success': True, 'image_url': f'/media/{filename}'})
 
 
 # --- Flask-Admin Fallback Panel ---

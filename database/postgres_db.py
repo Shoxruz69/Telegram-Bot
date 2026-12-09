@@ -30,17 +30,37 @@ async def get_db():
         db_url = os.getenv("DATABASE_URL")
         if db_url and db_url.startswith("postgres://"):
             db_url = db_url.replace("postgres://", "postgresql://", 1)
-        pg_pool = await asyncpg.create_pool(db_url)
+        pg_pool = await asyncpg.create_pool(db_url, statement_cache_size=0)
     
     async with pg_pool.acquire() as conn:
         yield AsyncPGWrapper(conn)
+
+class AsyncPGExecuteResult:
+    """Supports both `await db.execute(...)` and `async with db.execute(...) as cursor:`."""
+    def __init__(self, coro):
+        self._coro = coro
+        self._cursor = None
+
+    def __await__(self):
+        return self._coro.__await__()
+
+    async def __aenter__(self):
+        self._cursor = await self._coro
+        return self._cursor
+
+    async def __aexit__(self, exc_type, exc_val, exc_tb):
+        pass
+
 
 class AsyncPGWrapper:
     def __init__(self, conn):
         self.conn = conn
         self.row_factory = None
 
-    async def execute(self, query, params=None):
+    def execute(self, query, params=None):
+        return AsyncPGExecuteResult(self._execute(query, params))
+
+    async def _execute(self, query, params=None):
         if params is None:
             params = ()
         # Convert ? to $1, $2, etc.
@@ -99,6 +119,8 @@ async def init_db():
                 admin_telegram_id TEXT,
                 admin_username TEXT UNIQUE NOT NULL,
                 admin_password_hash TEXT NOT NULL,
+                pin_migrated INTEGER DEFAULT 1,
+                menu_version INTEGER DEFAULT 20261206,
                 is_active BOOLEAN DEFAULT TRUE,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
@@ -112,7 +134,7 @@ async def init_db():
         await db.execute('''
             CREATE TABLE IF NOT EXISTS users (
                 id SERIAL PRIMARY KEY,
-                user_id INTEGER NOT NULL,
+                user_id BIGINT NOT NULL,
                 tenant_id INTEGER NOT NULL DEFAULT 1,
                 phone TEXT,
                 latitude REAL,
@@ -144,7 +166,39 @@ async def init_db():
                 old_price INTEGER DEFAULT 0,
                 calories INTEGER DEFAULT 0,
                 image_url TEXT,
+                is_available BOOLEAN DEFAULT TRUE,
                 FOREIGN KEY (category_id) REFERENCES categories (id)
+            )
+        ''')
+        await db.execute('''
+            CREATE TABLE IF NOT EXISTS builder_ingredients (
+                id SERIAL PRIMARY KEY,
+                tenant_id INTEGER DEFAULT 1,
+                name TEXT NOT NULL,
+                unit TEXT NOT NULL DEFAULT 'dona',
+                price INTEGER NOT NULL DEFAULT 0,
+                image_url TEXT DEFAULT '',
+                is_available BOOLEAN DEFAULT TRUE,
+                sort_order INTEGER DEFAULT 0
+            )
+        ''')
+        await db.execute('''
+            CREATE TABLE IF NOT EXISTS couriers (
+                id SERIAL PRIMARY KEY,
+                tenant_id INTEGER DEFAULT 1,
+                name TEXT NOT NULL,
+                phone TEXT DEFAULT '',
+                telegram_chat_id TEXT DEFAULT '',
+                is_active BOOLEAN DEFAULT TRUE
+            )
+        ''')
+        await db.execute('''
+            CREATE TABLE IF NOT EXISTS media_files (
+                id SERIAL PRIMARY KEY,
+                filename TEXT UNIQUE NOT NULL,
+                content_type TEXT DEFAULT 'image/jpeg',
+                data BYTEA NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         ''')
         await db.execute('''
@@ -172,10 +226,9 @@ async def init_db():
             CREATE TABLE IF NOT EXISTS cart (
                 id SERIAL PRIMARY KEY,
                 tenant_id INTEGER DEFAULT 1,
-                user_id INTEGER,
+                user_id BIGINT,
                 item_id INTEGER,
                 quantity INTEGER,
-                FOREIGN KEY (user_id) REFERENCES users (user_id),
                 FOREIGN KEY (item_id) REFERENCES menu (id)
             )
         ''')
@@ -184,15 +237,14 @@ async def init_db():
                 id SERIAL PRIMARY KEY,
                 tenant_id INTEGER DEFAULT 1,
                 daily_id INTEGER DEFAULT 1,
-                user_id INTEGER,
+                user_id BIGINT,
                 status TEXT DEFAULT 'Kutilmoqda',
                 payment_method TEXT,
                 receipt_image TEXT,
                 total_amount INTEGER,
                 address TEXT,
                 promocode TEXT,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (user_id) REFERENCES users (user_id)
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         ''')
         await db.execute('''
@@ -248,36 +300,11 @@ async def init_db():
         ''')
         await db.commit()
 
-        # 4. Migratsiyalar: users jadvalini multi-tenant qilish (user_id yagona PK bo'lmasligi kerak)
+        # 4. Users jadvali allaqachon multi-tenant (id SERIAL PRIMARY KEY, UNIQUE(user_id, tenant_id))
         try:
-            async with db.execute("SELECT column_name FROM information_schema.columns WHERE table_name = \'users\'") as cursor:
-                cols = [(0, row["column_name"]) for row in await cursor.fetchall()]
-                # col: (cid, name, type, notnull, dflt_value, pk)
-                is_old_pk = any(col[1] == 'user_id' and col[5] == 1 for col in cols) and not any(col[1] == 'id' for col in cols)
-                if is_old_pk:
-                    print("[Migration]: users jadvali multi-tenant sxemaga yangilanmoqda...")
-                    await db.execute('''
-                        CREATE TABLE users_migrated (
-                            id SERIAL PRIMARY KEY,
-                            user_id INTEGER NOT NULL,
-                            tenant_id INTEGER NOT NULL DEFAULT 1,
-                            phone TEXT,
-                            latitude REAL,
-                            longitude REAL,
-                            UNIQUE (user_id, tenant_id)
-                        )
-                    ''')
-                    await db.execute('''
-                        INSERT INTO users_migrated (user_id, tenant_id, phone, latitude, longitude)
-                        SELECT user_id, COALESCE(tenant_id, 1), phone, latitude, longitude FROM users
-                    ''')
-                    await db.execute('DROP TABLE users')
-                    await db.execute('ALTER TABLE users_migrated RENAME TO users')
-                    await db.execute('CREATE INDEX IF NOT EXISTS idx_users_uid_tid ON users (user_id, tenant_id)')
-                    await db.commit()
-                    print("[Migration]: users jadvali muvaffaqiyatli ko'chirildi!")
+            await db.execute("ALTER TABLE menu ADD COLUMN IF NOT EXISTS is_available BOOLEAN DEFAULT TRUE")
         except Exception as uex:
-            print(f"[Users migration error]: {uex}")
+            print(f"[PG menu migration note]: {uex}")
 
         # 5. Har bir jadvalda tenant_id borligini tekshirish
         tables_to_check = ['users', 'categories', 'menu', 'promotions', 'cart', 'orders', 'order_items', 'settings', 'promocodes']

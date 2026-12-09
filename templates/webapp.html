@@ -1043,6 +1043,59 @@
             border: 1px solid var(--border-gold);
         }
 
+        .dish-text-placeholder {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 14px 10px;
+            background: linear-gradient(145deg, #102118 0%, #163022 100%);
+            color: #86EFAC;
+            user-select: none;
+            box-sizing: border-box;
+        }
+
+        body.light-theme .dish-text-placeholder {
+            background: linear-gradient(145deg, #F3F8F5 0%, #E8F5EE 100%);
+            color: #066B32;
+        }
+
+        .dish-text-placeholder-label {
+            font-size: 15px;
+            font-weight: 800;
+            line-height: 1.28;
+            letter-spacing: -0.01em;
+            color: inherit;
+            word-break: break-word;
+            overflow-wrap: anywhere;
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            max-width: 100%;
+        }
+
+        .dish-text-placeholder.is-unavailable {
+            opacity: 0.62;
+            filter: grayscale(35%);
+        }
+
+        .portion-sheet-placeholder {
+            width: 78px;
+            height: 78px;
+            border-radius: 14px;
+            flex-shrink: 0;
+            border: 1px solid var(--border-gold);
+            padding: 8px 6px;
+        }
+
+        .portion-sheet-placeholder .dish-text-placeholder-label {
+            font-size: 11px;
+            line-height: 1.2;
+        }
+
         .portion-sheet-info {
             flex: 1;
             min-width: 0;
@@ -1489,7 +1542,10 @@
         <div class="modal-content portion-sheet-content">
             <div class="modal-handle"></div>
             <div class="portion-sheet-hero">
-                <img id="portion-sheet-img" class="portion-sheet-img" src="/static/uploads/menu/toshkent_osh.jpg?v=20261206" alt="">
+                <img id="portion-sheet-img" class="portion-sheet-img" src="" alt="" style="display: none;">
+                <div id="portion-sheet-placeholder" class="dish-text-placeholder portion-sheet-placeholder" style="display: none;">
+                    <span class="dish-text-placeholder-label" id="portion-sheet-placeholder-label"></span>
+                </div>
                 <div class="portion-sheet-info">
                     <div class="portion-sheet-toprow">
                         <h3 id="portion-sheet-title" class="portion-sheet-title"></h3>
@@ -2299,11 +2355,34 @@
 
         function resolveDishImgUrl(rawImg) {
             const cleaned = String(rawImg || '').trim();
-            if (!cleaned) return '/static/uploads/menu/toshkent_osh.jpg?v=20261206';
+            if (!cleaned) return '';
             if (cleaned.startsWith('http://') || cleaned.startsWith('https://') || cleaned.startsWith('/')) {
                 return cleaned;
             }
             return '/static/uploads/' + cleaned;
+        }
+
+        function handleWebappDishImgError(imgEl) {
+            if (!imgEl || !imgEl.parentElement) return;
+            const title = imgEl.getAttribute('data-placeholder-title') || imgEl.getAttribute('alt') || '';
+            const isUnavail = imgEl.getAttribute('data-unavailable') === '1';
+            const box = document.createElement('div');
+            box.className = `dish-text-placeholder${isUnavail ? ' is-unavailable' : ''}`;
+            box.setAttribute('aria-label', title);
+            const span = document.createElement('span');
+            span.className = 'dish-text-placeholder-label';
+            span.textContent = title;
+            box.appendChild(span);
+            imgEl.replaceWith(box);
+        }
+
+        function renderWebappDishMediaHtml(rawImg, displayTitle, isAvailable) {
+            const imgUrl = resolveDishImgUrl(rawImg);
+            const safeTitle = escapeHtmlApp(displayTitle || '');
+            if (!imgUrl) {
+                return `<div class="dish-text-placeholder${!isAvailable ? ' is-unavailable' : ''}" aria-label="${safeTitle}"><span class="dish-text-placeholder-label">${safeTitle}</span></div>`;
+            }
+            return `<img src="${escapeHtmlApp(imgUrl)}" alt="${safeTitle}" data-placeholder-title="${safeTitle}" data-unavailable="${isAvailable ? '0' : '1'}" loading="lazy" decoding="async" onerror="handleWebappDishImgError(this)" style="${!isAvailable ? 'filter: grayscale(40%); opacity: 0.85;' : ''}">`;
         }
 
         function parsePortionFromName(rawName) {
@@ -2603,17 +2682,31 @@
             const heroDish = selectedVar ? selectedVar.originalDish : group.variants[0].originalDish;
 
             const imgEl = document.getElementById('portion-sheet-img');
+            const phEl = document.getElementById('portion-sheet-placeholder');
+            const phLbl = document.getElementById('portion-sheet-placeholder-label');
             const titleEl = document.getElementById('portion-sheet-title');
             const descEl = document.getElementById('portion-sheet-desc');
             const listEl = document.getElementById('portion-options-list');
 
-            if (imgEl) {
-                imgEl.src = resolveDishImgUrl(heroDish.image_url || group.image_url);
-                imgEl.alt = group.baseName;
-                imgEl.onerror = function() {
-                    this.onerror = null;
-                    this.src = '/static/uploads/menu/toshkent_osh.jpg?v=20261206';
-                };
+            const resolvedSheetImg = resolveDishImgUrl(heroDish.image_url || group.image_url);
+            if (phLbl) phLbl.textContent = group.baseName || '';
+            if (imgEl && phEl) {
+                if (resolvedSheetImg) {
+                    phEl.style.display = 'none';
+                    imgEl.style.display = 'block';
+                    imgEl.alt = group.baseName || '';
+                    imgEl.onerror = function() {
+                        this.onerror = null;
+                        this.style.display = 'none';
+                        phEl.style.display = 'flex';
+                    };
+                    imgEl.src = resolvedSheetImg;
+                } else {
+                    imgEl.onerror = null;
+                    imgEl.removeAttribute('src');
+                    imgEl.style.display = 'none';
+                    phEl.style.display = 'flex';
+                }
             }
             if (titleEl) titleEl.textContent = group.baseName;
             if (descEl) descEl.textContent = getItemDesc(heroDish) || group.description || '';
@@ -3217,7 +3310,7 @@
                             ${badgeHtml}
                             ${outOfStockBadge}
                             ${cartCountBadge}
-                            <img src="${escapeHtmlApp(imgUrl)}" alt="${safeTitle}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/static/uploads/menu/toshkent_osh.jpg?v=20261206'" style="${!isAvailable ? 'filter: grayscale(40%); opacity: 0.85;' : ''}">
+                            ${renderWebappDishMediaHtml(group.image_url, group.baseName, isAvailable)}
                         </div>
                         <div class="item-info">
                             <div>
@@ -3292,7 +3385,7 @@
                         ${badgeHtml}
                         ${outOfStockBadge}
                         ${calHtml}
-                        <img src="${escapeHtmlApp(imgUrl)}" alt="${trName}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/static/uploads/menu/toshkent_osh.jpg?v=20261206'" style="${!isAvailable ? 'filter: grayscale(40%); opacity: 0.85;' : ''}">
+                        ${renderWebappDishMediaHtml(item.image_url, getItemName(item), isAvailable)}
                     </div>
                     <div class="item-info">
                         <div>

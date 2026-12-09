@@ -593,6 +593,37 @@ function safeUrl(url, fallback = '') {
   return escapeHtml(raw);
 }
 
+function handleDishImgError(imgEl) {
+  if (!imgEl || !imgEl.parentElement) return;
+  const title = imgEl.getAttribute('data-placeholder-title') || imgEl.getAttribute('alt') || '';
+  const extraClass = imgEl.getAttribute('data-placeholder-class') || '';
+  const box = document.createElement('div');
+  box.className = `dish-text-placeholder${extraClass ? ' ' + extraClass : ''}`;
+  box.setAttribute('aria-label', title);
+  const label = document.createElement('span');
+  label.className = 'dish-text-placeholder-label';
+  label.textContent = title;
+  box.appendChild(label);
+  imgEl.replaceWith(box);
+}
+
+function renderDishMediaHtml(rawUrl, displayTitle, options = {}) {
+  const imgClass = options.imgClass || '';
+  const placeholderClass = options.placeholderClass || '';
+  const isUnavailable = Boolean(options.isUnavailable);
+  const safeTitle = escapeHtml(displayTitle || '');
+  const cleanSrc = safeUrl(rawUrl, '');
+  const unavailClass = isUnavailable ? 'is-unavailable' : '';
+  const fullPlaceholderClass = [placeholderClass, unavailClass].filter(Boolean).join(' ');
+
+  if (!cleanSrc) {
+    return `<div class="dish-text-placeholder${fullPlaceholderClass ? ' ' + fullPlaceholderClass : ''}" aria-label="${safeTitle}"><span class="dish-text-placeholder-label">${safeTitle}</span></div>`;
+  }
+
+  const imgStyle = isUnavailable ? 'filter: grayscale(40%); opacity: 0.82;' : '';
+  return `<img src="${cleanSrc}"${imgClass ? ` class="${imgClass}"` : ''} alt="${safeTitle}" data-placeholder-title="${safeTitle}" data-placeholder-class="${escapeHtml(fullPlaceholderClass)}" loading="lazy" decoding="async" onerror="handleDishImgError(this)"${imgStyle ? ` style="${imgStyle}"` : ''}>`;
+}
+
 function safeTel(phone) {
   return escapeHtml(String(phone || '').replace(/[^0-9+\-()\s]/g, ''));
 }
@@ -1628,14 +1659,14 @@ function renderIngredientsMenuView() {
 
   container.innerHTML = items.map(ing => {
     const isAvail = ing.is_available !== false;
-    const imgUrl = safeUrl(ing.image_url, '/static/uploads/menu/osh.jpg');
     const safeName = escapeHtml(ing.name);
     const safeUnit = escapeHtml(ing.unit || 'dona');
     const safeIngId = Number(ing.id);
+    const mediaHtml = renderDishMediaHtml(ing.image_url, ing.name, { isUnavailable: !isAvail });
     return `
       <div class="menu-card ${!isAvail ? 'out-of-stock' : ''}">
         <div class="menu-img-wrap" style="position: relative;">
-          <img src="${imgUrl}" alt="${safeName}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/static/uploads/menu/toshkent_osh.jpg?v=20261206'" style="${!isAvail ? 'filter: grayscale(40%); opacity: 0.82;' : ''}">
+          ${mediaHtml}
           <span class="menu-category-tag">1 ${safeUnit}</span>
           ${!isAvail ? `
             <span style="position: absolute; top: 10px; right: 10px; background: #EF4444; color: #FFFFFF; font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,0.4);">Tugagan</span>
@@ -1731,16 +1762,17 @@ function renderMenuGridFiltered(catId) {
 
   container.innerHTML = items.map(dish => {
     const cat = state.categories.find(c => c.id === dish.category_id);
-    const dName = escapeHtml(getDishName(dish));
+    const rawName = getDishName(dish);
+    const dName = escapeHtml(rawName);
     const dDesc = escapeHtml(getDishDesc(dish) || '');
     const cName = escapeHtml(cat ? getCategoryName(cat) : 'Umumiy');
-    const imgUrl = safeUrl(dish.image_url, '/static/uploads/menu/toshkent_osh.jpg?v=20261206');
     const isAvail = dish.is_available !== false;
     const safeDishId = Number(dish.id);
+    const mediaHtml = renderDishMediaHtml(dish.image_url, rawName, { isUnavailable: !isAvail });
     return `
       <div class="menu-card ${!isAvail ? 'out-of-stock' : ''}">
         <div class="menu-img-wrap" style="position: relative;">
-          <img src="${imgUrl}" alt="${dName}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/static/uploads/menu/toshkent_osh.jpg?v=20261206'" style="${!isAvail ? 'filter: grayscale(40%); opacity: 0.82;' : ''}">
+          ${mediaHtml}
           <span class="menu-category-tag">${cName}</span>
           ${!isAvail ? `
             <span style="position: absolute; top: 10px; right: 10px; background: #EF4444; color: #FFFFFF; font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,0.4); letter-spacing: 0.5px;">Tugagan</span>
@@ -2324,6 +2356,10 @@ async function saveDish(e) {
   };
   const endpoint = id ? `/api/admin/menu/${id}/update` : '/api/admin/menu/create';
 
+  const submitBtn = document.querySelector('#dish-form button[type="submit"]');
+  if (submitBtn && submitBtn.disabled) return;
+  if (submitBtn) submitBtn.disabled = true;
+
   try {
     const res = await apiFetch(endpoint, {
       method: 'POST',
@@ -2345,6 +2381,8 @@ async function saveDish(e) {
   } catch (err) {
     if (err && err.isUnauthorized) return;
     showToast("Server connection error", "error");
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
   }
 }
 
@@ -2525,6 +2563,10 @@ async function saveCategoryForm(e) {
   const payload = { name, name_ru: name_ru || '', name_en: name_en || '' };
   const endpoint = id ? `/api/admin/category/${id}/update` : '/api/admin/category/create';
 
+  const submitBtn = document.querySelector('#category-form button[type="submit"]');
+  if (submitBtn && submitBtn.disabled) return;
+  if (submitBtn) submitBtn.disabled = true;
+
   try {
     const res = await apiFetch(endpoint, {
       method: 'POST',
@@ -2544,6 +2586,8 @@ async function saveCategoryForm(e) {
   } catch (err) {
     if (err && err.isUnauthorized) return;
     showToast("Server connection error", "error");
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
   }
 }
 
@@ -3641,16 +3685,20 @@ function renderPosBuilderGrid() {
   container.innerHTML = items.map(ing => {
     const qty = Number(state.builderDraft[ing.id] || 0);
     const isAvail = ing.is_available !== false;
-    const imgUrl = safeUrl(ing.image_url, '/static/uploads/menu/osh.jpg');
     const safeName = escapeHtml(ing.name);
     const safeUnit = escapeHtml(ing.unit || 'dona');
     const safeIngId = Number(ing.id);
     const cardClass = `pos-dish-card${qty > 0 ? ' in-cart' : ''}${!isAvail ? ' unavailable' : ''}`;
     const cardClick = isAvail ? `builderAddIngredient(${safeIngId}, 1)` : `showToast('Bu masalliq tugagan!', 'warning')`;
+    const mediaHtml = renderDishMediaHtml(ing.image_url, ing.name, {
+      imgClass: 'pos-dish-img',
+      placeholderClass: 'pos-dish-placeholder',
+      isUnavailable: !isAvail
+    });
 
     return `
       <div class="${cardClass}" id="builder-card-${safeIngId}" onclick="${cardClick}">
-        <img src="${imgUrl}" class="pos-dish-img" alt="${safeName}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/static/uploads/menu/toshkent_osh.jpg?v=20261206'" style="${!isAvail ? 'filter: grayscale(40%); opacity: 0.82;' : ''}">
+        ${mediaHtml}
         ${!isAvail ? `<span class="pos-dish-soldout-tag">Tugagan</span>` : ''}
         <div class="pos-dish-body">
           <div>
@@ -4037,18 +4085,23 @@ function renderPosMenuGrid() {
     // Single-variant standalone dish (keeps existing 1-tap full-card UX)
     if (!group.isGrouped) {
       const dish = group.variants[0].originalDish;
-      const dName = escapeHtml(getDishName(dish));
+      const rawName = getDishName(dish);
+      const dName = escapeHtml(rawName);
       const inCart = state.posCart[dish.id];
       const qty = inCart ? inCart.qty : 0;
-      const imgUrl = safeUrl(dish.image_url, '/static/uploads/menu/osh.jpg');
       const isAvail = dish.is_available !== false;
       const safeDishId = Number(dish.id);
       const cardClass = `pos-dish-card${qty > 0 ? ' in-cart' : ''}${!isAvail ? ' unavailable' : ''}`;
       const cardClick = isAvail ? `posAddToCart(${safeDishId})` : `showToast('Bu taom hozirda tugagan!', 'warning')`;
+      const mediaHtml = renderDishMediaHtml(dish.image_url, rawName, {
+        imgClass: 'pos-dish-img',
+        placeholderClass: 'pos-dish-placeholder',
+        isUnavailable: !isAvail
+      });
 
       return `
         <div class="${cardClass}" id="pos-card-${safeDishId}" onclick="${cardClick}">
-          <img src="${imgUrl}" class="pos-dish-img" alt="${dName}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/static/uploads/menu/toshkent_osh.jpg?v=20261206'" style="${!isAvail ? 'filter: grayscale(40%); opacity: 0.82;' : ''}">
+          ${mediaHtml}
           ${!isAvail ? `<span class="pos-dish-soldout-tag">Tugagan</span>` : ''}
           <div class="pos-dish-body">
             <div>
@@ -4077,13 +4130,17 @@ function renderPosMenuGrid() {
 
     // Multi-portion grouped POS card (Variant 2: 1-click quick add buttons per portion)
     const safeTitle = escapeHtml(group.baseName);
-    const imgUrl = safeUrl(group.image_url, '/static/uploads/menu/osh.jpg');
     const totalGroupQty = group.variants.reduce((sum, v) => {
       const entry = state.posCart[v.id];
       return sum + (entry ? entry.qty : 0);
     }, 0);
     const allUnavailable = !group.hasAvailable;
     const cardClass = `pos-dish-card pos-grouped-card${totalGroupQty > 0 ? ' in-cart' : ''}${allUnavailable ? ' unavailable' : ''}`;
+    const groupMediaHtml = renderDishMediaHtml(group.image_url, group.baseName, {
+      imgClass: 'pos-dish-img',
+      placeholderClass: 'pos-dish-placeholder',
+      isUnavailable: allUnavailable
+    });
 
     const variantBtnsHtml = group.variants.map(v => {
       const safeVarId = Number(v.id);
@@ -4116,7 +4173,7 @@ function renderPosMenuGrid() {
     return `
       <div class="${cardClass}" data-group-key="${escapeHtml(group.groupKey)}">
         <div class="pos-dish-img-box">
-          <img src="${imgUrl}" class="pos-dish-img" alt="${safeTitle}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/static/uploads/menu/toshkent_osh.jpg?v=20261206'" style="${allUnavailable ? 'filter: grayscale(40%); opacity: 0.82;' : ''}">
+          ${groupMediaHtml}
           ${catLabel ? `<span class="pos-dish-cat-pill">${catLabel}</span>` : ''}
           ${allUnavailable ? `<span class="pos-dish-soldout-tag">Tugagan</span>` : (totalGroupQty > 0 ? `<span class="pos-group-total-badge">${totalGroupQty} ta</span>` : '')}
         </div>
