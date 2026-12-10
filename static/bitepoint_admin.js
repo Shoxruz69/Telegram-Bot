@@ -956,8 +956,16 @@ document.addEventListener('DOMContentLoaded', () => {
   fetchMenuAndCategories();
   fetchSettings();
 
-  // Start real-time background polling every 4 seconds across all tabs
+  // Start real-time background polling every 4 seconds during active cafe hours (06:00-20:00 Tashkent UTC+5)
+  // Between 20:00 and 06:00, silent background polling pauses so Neon Postgres can sleep and save Free CU-hours.
+  function isNeonActiveWindowUz() {
+    const uzDate = new Date(Date.now() + 5 * 60 * 60 * 1000);
+    const uzHour = uzDate.getUTCHours();
+    return uzHour >= 6 && uzHour < 20;
+  }
+
   state.pollTimer = setInterval(() => {
+    if (!isNeonActiveWindowUz()) return;
     fetchOrders(false);
   }, 4000);
 });

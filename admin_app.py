@@ -1175,16 +1175,41 @@ def webapp():
     tenant_slug = request.args.get('tenant', '').strip()
     return render_template('webapp.html', tenant_slug=tenant_slug)
 
+NEON_ACTIVE_START_HOUR = 6   # 06:00 Toshkent (UTC+5)
+NEON_ACTIVE_END_HOUR = 20    # 20:00 Toshkent (UTC+5)
+
+
+def get_tashkent_now():
+    return datetime.now(timezone(timedelta(hours=5)))
+
+
+def is_neon_active_window(now_uz=None):
+    """Toshkent vaqti (UTC+5): 06:00-20:00 faol, 20:00-06:00 Neon dam olish rejimi."""
+    now_uz = now_uz or get_tashkent_now()
+    return NEON_ACTIVE_START_HOUR <= now_uz.hour < NEON_ACTIVE_END_HOUR
+
+
 @app.route('/ping', methods=['GET', 'HEAD'])
 @app.route('/health', methods=['GET', 'HEAD'])
 def ping():
-    try:
-        t_count = Tenant.query.filter_by(is_active=True).count()
-    except Exception:
-        t_count = -1
+    now_uz = get_tashkent_now()
+    active_window = is_neon_active_window(now_uz)
+    db_ok = None
+    if active_window:
+        try:
+            from sqlalchemy import text
+            db.session.execute(text("SELECT 1"))
+            db_ok = True
+        except Exception:
+            db.session.rollback()
+            db_ok = False
     return jsonify({
         "status": "ok",
-        "active_tenants": t_count,
+        "db_mode": "active" if active_window else "rest",
+        "db_ok": db_ok,
+        "tashkent_time": now_uz.strftime("%H:%M"),
+        "active_window": "06:00-20:00",
+        "rest_window": "20:00-06:00",
         "service": "telegram-bot-restaurant",
         "timestamp": datetime.now(timezone.utc).isoformat()
     }), 200
