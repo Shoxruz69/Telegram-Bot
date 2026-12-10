@@ -1125,6 +1125,20 @@ def api_reverse_geocode():
 
     return jsonify({'success': False, 'address': f"GPS: {lat}, {lon}"})
 
+def resolve_tenant_param(tenant_param):
+    """PostgreSQL-safe tenant lookup by numeric ID or slug without passing strings to integer columns."""
+    raw = str(tenant_param or '').strip()
+    tenant_obj = None
+    if raw:
+        if raw.isdigit():
+            tenant_obj = Tenant.query.filter((Tenant.id == int(raw)) | (Tenant.slug == raw.lower())).first()
+        else:
+            tenant_obj = Tenant.query.filter(Tenant.slug == raw.lower()).first()
+    if not tenant_obj:
+        tenant_obj = Tenant.query.order_by(Tenant.id.asc()).first()
+    return tenant_obj
+
+
 @app.route('/api/update_phone', methods=['POST'])
 def api_update_phone():
     try:
@@ -1133,11 +1147,7 @@ def api_update_phone():
         phone = str(data.get('phone', '')).strip()
         tenant_param = str(data.get('tenant', '')).strip()
 
-        tenant_obj = None
-        if tenant_param:
-            tenant_obj = Tenant.query.filter((Tenant.slug == tenant_param.lower()) | (Tenant.id == tenant_param)).first()
-        if not tenant_obj:
-            tenant_obj = Tenant.query.first()
+        tenant_obj = resolve_tenant_param(tenant_param)
         tenant_id = tenant_obj.id if tenant_obj else 1
 
         if not phone:
@@ -1214,11 +1224,7 @@ start_self_ping()
 @app.route('/api/data')
 def api_data():
     tenant_param = request.args.get('tenant', '').strip()
-    tenant_obj = None
-    if tenant_param:
-        tenant_obj = Tenant.query.filter((Tenant.slug == tenant_param.lower()) | (Tenant.id == tenant_param)).first()
-    if not tenant_obj:
-        tenant_obj = Tenant.query.first()
+    tenant_obj = resolve_tenant_param(tenant_param)
 
     t_id = tenant_obj.id if tenant_obj else 1
     categories = Category.query.filter_by(tenant_id=t_id).all()
@@ -1244,6 +1250,7 @@ def api_data():
                         'longitude': u.longitude or 0
                     }
             except Exception as e:
+                db.session.rollback()
                 print(f"[api_data user auto-register error]: {e}")
 
     return jsonify({
@@ -1307,11 +1314,7 @@ def api_checkout():
             data = request.form.to_dict()
 
         tenant_param = (data.get('tenant') if data else '') or request.args.get('tenant', '').strip()
-        tenant_obj = None
-        if tenant_param:
-            tenant_obj = Tenant.query.filter((Tenant.slug == str(tenant_param).lower()) | (Tenant.id == tenant_param)).first()
-        if not tenant_obj:
-            tenant_obj = Tenant.query.first()
+        tenant_obj = resolve_tenant_param(tenant_param)
         tenant_id = tenant_obj.id if tenant_obj else 1
 
         # Ish vaqtini tekshirish
@@ -3173,11 +3176,7 @@ def api_validate_promocode():
         return jsonify({'success': False, 'error': 'Promokod kiritilmadi'}), 400
 
     tenant_param = data.get('tenant', '').strip()
-    tenant_obj = None
-    if tenant_param:
-        tenant_obj = Tenant.query.filter((Tenant.slug == tenant_param.lower()) | (Tenant.id == tenant_param)).first()
-    if not tenant_obj:
-        tenant_obj = Tenant.query.first()
+    tenant_obj = resolve_tenant_param(tenant_param)
     t_id = tenant_obj.id if tenant_obj else 1
 
     promo = PromoCode.query.filter_by(code=code, tenant_id=t_id).first()
