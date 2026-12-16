@@ -956,8 +956,8 @@ document.addEventListener('DOMContentLoaded', () => {
   fetchMenuAndCategories();
   fetchSettings();
 
-  // Start real-time background polling every 4 seconds during active cafe hours (06:00-20:00 Tashkent UTC+5)
-  // Between 20:00 and 06:00, silent background polling pauses so Neon Postgres can sleep and save Free CU-hours.
+  // Start real-time background polling every 12 seconds during active cafe hours (06:00-20:00 Tashkent UTC+5)
+  // Pauses when tab is hidden or during 20:00-06:00 rest window to keep Neon Postgres egress & CU-hours ultra-low.
   function isNeonActiveWindowUz() {
     const uzDate = new Date(Date.now() + 5 * 60 * 60 * 1000);
     const uzHour = uzDate.getUTCHours();
@@ -965,9 +965,15 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   state.pollTimer = setInterval(() => {
-    if (!isNeonActiveWindowUz()) return;
+    if (document.hidden || !isNeonActiveWindowUz()) return;
     fetchOrders(false);
-  }, 4000);
+  }, 12000);
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && isNeonActiveWindowUz()) {
+      fetchOrders(false);
+    }
+  });
 });
 
 // Navigation Handling
@@ -1103,7 +1109,7 @@ async function fetchOrders(isFirstLoad = false) {
   if (state.isFetchingOrders) return;
   state.isFetchingOrders = true;
   try {
-    const res = await apiFetch('/api/admin/orders');
+    const res = await apiFetch(isFirstLoad ? '/api/admin/orders?refresh=1' : '/api/admin/orders');
     const data = await res.json();
     if (data.success) {
       const oldOrdersMap = new Map(state.orders.map(o => [o.id, o]));

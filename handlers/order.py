@@ -34,6 +34,15 @@ async def finalize_order(message: Message, payment_method: str = "Aniqlanmadi", 
     
     # Ma'lumotlar bazasiga buyurtmani saqlash
     order_id = await create_order(user_id, payment_method, receipt_image, tenant_id=tenant_id)
+
+    # Admin Flask RAM keshini darhol yangilash (loopback)
+    try:
+        import asyncio, urllib.request
+        port = os.getenv("PORT", "5000")
+        req = urllib.request.Request(f"http://127.0.0.1:{port}/internal/invalidate-cache", data=b"", method="POST")
+        await asyncio.to_thread(urllib.request.urlopen, req, timeout=2)
+    except Exception:
+        pass
     
     order_text = f"🆕 YANGI BUYURTMA #{order_id}!\n\n👤 Mijoz: {message.from_user.full_name}\n📞 Tel: {phone}\n💳 To'lov turi: {payment_method}\n📄 Holat: Kutilmoqda\n\nBuyurtma tarkibi:\n"
     total_sum = 0

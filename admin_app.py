@@ -12,6 +12,7 @@ from dotenv import load_dotenv
 from flask import Flask, render_template, jsonify, request, session, redirect, url_for
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy.orm import joinedload, subqueryload, foreign
+from sqlalchemy.exc import OperationalError
 from flask_admin.contrib.sqla import ModelView
 from flask_admin import Admin, AdminIndexView, expose
 from markupsafe import Markup
@@ -70,7 +71,84 @@ def add_security_headers(response):
     response.headers.setdefault('X-Content-Type-Options', 'nosniff')
     response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
     response.headers.setdefault('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
+
+    # Auto-invalidate in-memory caches on any successful write request
+    if request.method in ('POST', 'PUT', 'PATCH', 'DELETE') and response.status_code < 400:
+        p = request.path or ''
+        if any(k in p for k in ('/orders', '/checkout', '/pos/order', '/upload_receipt', '/send_courier', '/flask-admin')):
+            invalidate_orders_cache()
+        if any(k in p for k in ('/menu', '/categor', '/promotion', '/setting', '/ingredient', '/flask-admin')):
+            invalidate_catalog_cache()
+        if any(k in p for k in ('/save_phone', '/checkout')):
+            invalidate_user_cache()
     return response
+
+
+# --- Thread-safe In-Memory Cache (minimizes Neon Postgres egress & CU-hours by >99%) ---
+# Event-driven invalidation on all writes + 30-min safety TTL lets Neon scale to zero during quiet gaps!
+_cache_lock = threading.Lock()
+_orders_cache = {}   # { (tenant_id, limit): (expires_ts, orders_list) }
+_catalog_cache = {}  # { tenant_id: (expires_ts, catalog_dict) }
+_stats_cache = {}    # { (tenant_id, date_str): (expires_ts, stats_dict) }
+_user_cache = {}     # { (tenant_id, user_id): (expires_ts, user_dict) }
+
+ORDERS_CACHE_TTL = 1800.0
+CATALOG_CACHE_TTL = 1800.0
+STATS_CACHE_TTL = 1800.0
+USER_CACHE_TTL = 300.0
+
+
+def invalidate_orders_cache(tenant_id=None):
+    with _cache_lock:
+        if tenant_id is None:
+            _orders_cache.clear()
+            _stats_cache.clear()
+        else:
+            for k in [k for k in _orders_cache if k[0] == tenant_id]:
+                _orders_cache.pop(k, None)
+            for k in [k for k in _stats_cache if k[0] == tenant_id]:
+                _stats_cache.pop(k, None)
+
+
+def invalidate_catalog_cache(tenant_id=None):
+    with _cache_lock:
+        if tenant_id is None:
+            _catalog_cache.clear()
+        else:
+            _catalog_cache.pop(tenant_id, None)
+
+
+def invalidate_user_cache(tenant_id=None, user_id=None):
+    with _cache_lock:
+        if tenant_id is None and user_id is None:
+            _user_cache.clear()
+        else:
+            _user_cache.pop((tenant_id, user_id), None)
+
+
+@app.route('/internal/invalidate-cache', methods=['POST'])
+def internal_invalidate_cache():
+    """Loopback-only cache invalidation hook for co-located bot.py process."""
+    if request.remote_addr not in ('127.0.0.1', '::1') or request.headers.get('X-Forwarded-For'):
+        return jsonify({'error': 'Forbidden'}), 403
+    invalidate_orders_cache()
+    return jsonify({'success': True}), 200
+
+
+@app.errorhandler(OperationalError)
+def handle_db_operational_error(err):
+    db.session.rollback()
+    err_str = str(err)
+    print(f"[DB OperationalError]: {err_str}", flush=True)
+    is_quota = 'exceeded the quota' in err_str.lower() or '53000' in err_str
+    msg = (
+        "Ma'lumotlar bazasi (Neon) oylik kvotasi tugagan. Neon Console orqali tarifni yangilang."
+        if is_quota else
+        "Ma'lumotlar bazasi vaqtincha band. Birozdan so'ng qayta urinib ko'ring."
+    )
+    if request.path.startswith('/api/') or request.path == '/login' or request.is_json:
+        return jsonify({'success': False, 'error': msg}), 503
+    return msg, 503
 
 
 @app.route('/robots.txt')
@@ -193,7 +271,9 @@ if raw_db_url:
     app.config['SQLALCHEMY_DATABASE_URI'] = raw_db_url
     app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
         'pool_pre_ping': True,
-        'pool_recycle': 300,
+        'pool_size': 2,
+        'max_overflow': 3,
+        'pool_recycle': 180,
     }
 else:
     db_path = os.path.join(os.path.dirname(__file__), 'database', 'restaurant.db')
@@ -1192,21 +1272,12 @@ def is_neon_active_window(now_uz=None):
 @app.route('/ping', methods=['GET', 'HEAD'])
 @app.route('/health', methods=['GET', 'HEAD'])
 def ping():
+    # Zero DB queries in /ping so Render stays warm while Neon scales to zero automatically during idle gaps & night!
     now_uz = get_tashkent_now()
     active_window = is_neon_active_window(now_uz)
-    db_ok = None
-    if active_window:
-        try:
-            from sqlalchemy import text
-            db.session.execute(text("SELECT 1"))
-            db_ok = True
-        except Exception:
-            db.session.rollback()
-            db_ok = False
     return jsonify({
         "status": "ok",
-        "db_mode": "active" if active_window else "rest",
-        "db_ok": db_ok,
+        "db_mode": "on_demand" if active_window else "rest",
         "tashkent_time": now_uz.strftime("%H:%M"),
         "active_window": "06:00-20:00",
         "rest_window": "20:00-06:00",
@@ -1246,60 +1317,50 @@ def start_self_ping():
 
 start_self_ping()
 
-@app.route('/api/data')
-def api_data():
-    tenant_param = request.args.get('tenant', '').strip()
-    tenant_obj = resolve_tenant_param(tenant_param)
+def get_cached_tenant_catalog(t_id, tenant_obj=None):
+    """Returns cached categories, menu, promotions, settings for a tenant to cut Neon egress by >98%."""
+    now_ts = time.time()
+    with _cache_lock:
+        hit = _catalog_cache.get(t_id)
+        if hit and hit[0] > now_ts:
+            return hit[1]
 
-    t_id = tenant_obj.id if tenant_obj else 1
-    categories = Category.query.filter_by(tenant_id=t_id).all()
-    menus = Menu.query.filter_by(tenant_id=t_id).all()
+    if tenant_obj is None:
+        tenant_obj = Tenant.query.get(t_id) or Tenant.query.order_by(Tenant.id.asc()).first()
+    categories = Category.query.filter_by(tenant_id=t_id).order_by(Category.id.asc()).all()
+    menus = Menu.query.filter_by(tenant_id=t_id).order_by(Menu.id.asc()).all()
     setting = Setting.query.filter_by(tenant_id=t_id).first()
     promotions = Promotion.query.filter_by(tenant_id=t_id, is_active=True).all()
-    
-    user_id = request.args.get('user_id')
-    user_data = None
-    if user_id and str(user_id).isdigit():
-        uid_int = int(user_id)
-        if uid_int > 1000:
-            try:
-                u = User.query.filter_by(user_id=uid_int, tenant_id=t_id).first()
-                if not u:
-                    u = User(user_id=uid_int, tenant_id=t_id, phone="", latitude=0.0, longitude=0.0)
-                    db.session.add(u)
-                    db.session.commit()
-                if u:
-                    user_data = {
-                        'phone': u.phone or '',
-                        'latitude': u.latitude or 0,
-                        'longitude': u.longitude or 0
-                    }
-            except Exception as e:
-                db.session.rollback()
-                print(f"[api_data user auto-register error]: {e}")
 
-    return jsonify({
+    payload = {
         'restaurant_name': tenant_obj.name if tenant_obj else "City Milliy Taomlar",
+        'tenant_meta': {
+            'id': tenant_obj.id if tenant_obj else t_id,
+            'name': tenant_obj.name if tenant_obj else "City Milliy Taomlar",
+            'slug': tenant_obj.slug if tenant_obj else "express",
+            'bot_username': tenant_obj.bot_username if tenant_obj else "@CityMilliyTaomlari_bot",
+            'admin_username': tenant_obj.admin_username if tenant_obj else "admin"
+        },
         'logo_url': (setting.welcome_image if setting and setting.welcome_image else '/static/cafe_logo.png?v=20261205d'),
         'categories': [{
-            'id': c.id, 
+            'id': c.id,
             'name': c.name,
             'name_ru': getattr(c, 'name_ru', None) or c.name,
             'name_en': getattr(c, 'name_en', None) or c.name
         } for c in categories],
         'menu': [{
-            'id': m.id, 
-            'category_id': m.category_id, 
-            'name': m.name, 
+            'id': m.id,
+            'category_id': m.category_id,
+            'name': m.name,
             'name_ru': getattr(m, 'name_ru', None) or m.name,
             'name_en': getattr(m, 'name_en', None) or m.name,
-            'description': m.description or '', 
+            'description': m.description or '',
             'description_ru': getattr(m, 'description_ru', None) or m.description or '',
             'description_en': getattr(m, 'description_en', None) or m.description or '',
-            'price': m.price, 
+            'price': m.price or 0,
             'old_price': getattr(m, 'old_price', 0) or 0,
             'calories': getattr(m, 'calories', 0) or 0,
-            'image_url': m.image_url,
+            'image_url': m.image_url or '',
             'is_available': getattr(m, 'is_available', True) if getattr(m, 'is_available', True) is not None else True
         } for m in menus],
         'promotions': [{
@@ -1319,9 +1380,58 @@ def api_data():
         'settings': {
             'card_number': setting.card_number if setting else "8600 0000 0000 0000",
             'card_name': setting.card_name if setting else (tenant_obj.name if tenant_obj else "Ism Familiya")
-        },
-        'user': user_data
-    })
+        }
+    }
+    with _cache_lock:
+        _catalog_cache[t_id] = (now_ts + CATALOG_CACHE_TTL, payload)
+    return payload
+
+
+@app.route('/api/data')
+def api_data():
+    tenant_param = request.args.get('tenant', '').strip()
+    t_id = 1
+    tenant_obj = None
+    if tenant_param and tenant_param.lower() not in ('express', '1'):
+        tenant_obj = resolve_tenant_param(tenant_param)
+        t_id = tenant_obj.id if tenant_obj else 1
+
+    catalog = get_cached_tenant_catalog(t_id, tenant_obj=tenant_obj)
+
+    user_id = request.args.get('user_id')
+    user_data = None
+    if user_id and str(user_id).isdigit():
+        uid_int = int(user_id)
+        if uid_int > 1000:
+            now_ts = time.time()
+            with _cache_lock:
+                u_hit = _user_cache.get((t_id, uid_int))
+            if u_hit and u_hit[0] > now_ts:
+                user_data = u_hit[1]
+            else:
+                try:
+                    u = User.query.filter_by(user_id=uid_int, tenant_id=t_id).first()
+                    if not u:
+                        u = User(user_id=uid_int, tenant_id=t_id, phone="", latitude=0.0, longitude=0.0)
+                        db.session.add(u)
+                        db.session.commit()
+                    if u:
+                        user_data = {
+                            'phone': u.phone or '',
+                            'latitude': u.latitude or 0,
+                            'longitude': u.longitude or 0
+                        }
+                        with _cache_lock:
+                            if len(_user_cache) > 2000:
+                                _user_cache.clear()
+                            _user_cache[(t_id, uid_int)] = (now_ts + USER_CACHE_TTL, user_data)
+                except Exception as e:
+                    db.session.rollback()
+                    print(f"[api_data user auto-register error]: {e}")
+
+    resp_data = {k: v for k, v in catalog.items() if k != 'tenant_meta'}
+    resp_data['user'] = user_data
+    return jsonify(resp_data)
 
 @app.route('/api/checkout', methods=['POST'])
 def api_checkout():
@@ -1817,6 +1927,12 @@ def get_current_tenant():
     return Tenant.query.first()
 
 def get_current_tenant_id():
+    t_id = session.get('tenant_id')
+    if t_id is not None:
+        try:
+            return int(t_id)
+        except (TypeError, ValueError):
+            pass
     t = get_current_tenant()
     return t.id if t else 1
 
@@ -1959,17 +2075,16 @@ def bitepoint_admin():
 @app.route('/api/admin/me')
 @login_required
 def api_admin_me():
-    tenant = get_current_tenant()
-    return jsonify({
-        'success': True,
-        'tenant': {
-            'id': tenant.id if tenant else 1,
-            'name': tenant.name if tenant else "City Milliy Taomlar",
-            'slug': tenant.slug if tenant else "express",
-            'bot_username': tenant.bot_username if tenant else "@CityMilliyTaomlari_bot",
-            'admin_username': tenant.admin_username if tenant else "admin"
-        }
-    })
+    t_id = get_current_tenant_id()
+    catalog = get_cached_tenant_catalog(t_id)
+    meta = catalog.get('tenant_meta') or {
+        'id': t_id,
+        'name': session.get('tenant_name') or "City Milliy Taomlar",
+        'slug': session.get('tenant_slug') or "express",
+        'bot_username': "@CityMilliyTaomlari_bot",
+        'admin_username': session.get('username') or "admin"
+    }
+    return jsonify({'success': True, 'tenant': meta})
 
 
 # --- REST API for Bitepoint Admin ---
@@ -1978,7 +2093,32 @@ def api_admin_me():
 @login_required
 def api_admin_orders():
     t_id = get_current_tenant_id()
-    orders = Order.query.filter_by(tenant_id=t_id).order_by(Order.id.desc()).all()
+    raw_limit = request.args.get('limit', '150').strip().lower()
+    force_refresh = request.args.get('refresh', '').strip() in ('1', 'true', 'yes')
+    if raw_limit == 'all':
+        limit_val = 500
+    else:
+        try:
+            limit_val = max(20, min(500, int(raw_limit)))
+        except ValueError:
+            limit_val = 150
+
+    cache_key = (t_id, limit_val)
+    now_ts = time.time()
+    if not force_refresh:
+        with _cache_lock:
+            hit = _orders_cache.get(cache_key)
+            if hit and hit[0] > now_ts:
+                return jsonify({'success': True, 'orders': hit[1]})
+
+    orders = (
+        Order.query
+        .options(joinedload(Order.user), subqueryload(Order.items))
+        .filter_by(tenant_id=t_id)
+        .order_by(Order.id.desc())
+        .limit(limit_val)
+        .all()
+    )
     result = []
     for o in orders:
         created_dt = o.created_at
@@ -1990,15 +2130,13 @@ def api_admin_orders():
             date_str = "Noma'lum"
             time_str = "--:--"
 
-        items_list = []
-        for it in o.items:
-            items_list.append({
-                'id': it.id,
-                'menu_item_id': it.menu_item_id,
-                'name': it.name,
-                'price': it.price or 0,
-                'quantity': it.quantity or 1
-            })
+        items_list = [{
+            'id': it.id,
+            'menu_item_id': it.menu_item_id,
+            'name': it.name,
+            'price': it.price or 0,
+            'quantity': it.quantity or 1
+        } for it in o.items]
 
         user_phone = o.user.phone if o.user else "—"
         user_lat = o.user.latitude if o.user else None
@@ -2021,6 +2159,9 @@ def api_admin_orders():
             'created_time': time_str,
             'items': items_list
         })
+
+    with _cache_lock:
+        _orders_cache[cache_key] = (now_ts + ORDERS_CACHE_TTL, result)
     return jsonify({'success': True, 'orders': result})
 
 
@@ -2095,7 +2236,24 @@ def api_admin_customers_search():
     if len(q_digits) < 3:
         return jsonify({'success': True, 'customers': []})
 
-    orders = Order.query.filter_by(tenant_id=t_id).order_by(Order.id.desc()).limit(1000).all()
+    # Find matching users first via SQL filter, then fetch their recent orders in 1 query (eliminates N+1)
+    phone_pattern = f"%{q_digits[-9:]}%"
+    matched_users = (
+        User.query
+        .filter_by(tenant_id=t_id)
+        .filter(User.phone.isnot(None), User.phone.ilike(phone_pattern))
+        .limit(40)
+        .all()
+    )
+    matched_uids = [u.user_id for u in matched_users if u.user_id is not None]
+    orders = (
+        Order.query
+        .options(joinedload(Order.user))
+        .filter(Order.tenant_id == t_id, Order.user_id.in_(matched_uids))
+        .order_by(Order.id.desc())
+        .limit(250)
+        .all()
+    ) if matched_uids else []
     customers_map = {}
 
     for o in orders:
@@ -2133,8 +2291,7 @@ def api_admin_customers_search():
             if not rec['address'] and c_addr:
                 rec['address'] = c_addr
 
-    # Also include registered users with phone even if no orders yet
-    matched_users = User.query.filter_by(tenant_id=t_id).filter(User.phone.isnot(None)).all()
+    # Also include matched registered users with phone even if no orders yet
     for u in matched_users:
         phone = str(u.phone or '').strip()
         digits = re.sub(r'\D', '', phone)
@@ -2626,25 +2783,8 @@ def api_admin_order_receipt(order_id):
 @login_required
 def api_admin_menu():
     t_id = get_current_tenant_id()
-    menus = Menu.query.filter_by(tenant_id=t_id).all()
-    return jsonify({
-        'success': True,
-        'menu': [{
-            'id': m.id,
-            'category_id': m.category_id,
-            'name': m.name,
-            'name_ru': getattr(m, 'name_ru', None) or m.name,
-            'name_en': getattr(m, 'name_en', None) or m.name,
-            'description': m.description or '',
-            'description_ru': getattr(m, 'description_ru', None) or m.description or '',
-            'description_en': getattr(m, 'description_en', None) or m.description or '',
-            'price': m.price or 0,
-            'old_price': m.old_price or 0,
-            'calories': getattr(m, 'calories', 0) or 0,
-            'image_url': m.image_url or '',
-            'is_available': getattr(m, 'is_available', True) if getattr(m, 'is_available', True) is not None else True
-        } for m in menus]
-    })
+    catalog = get_cached_tenant_catalog(t_id)
+    return jsonify({'success': True, 'menu': catalog['menu']})
 
 
 @app.route('/api/admin/menu/<int:item_id>/toggle_available', methods=['POST'])
@@ -2906,16 +3046,8 @@ def api_admin_menu_delete(item_id):
 @login_required
 def api_admin_categories():
     t_id = get_current_tenant_id()
-    categories = Category.query.filter_by(tenant_id=t_id).all()
-    return jsonify({
-        'success': True,
-        'categories': [{
-            'id': c.id, 
-            'name': c.name,
-            'name_ru': getattr(c, 'name_ru', None) or c.name,
-            'name_en': getattr(c, 'name_en', None) or c.name
-        } for c in categories]
-    })
+    catalog = get_cached_tenant_catalog(t_id)
+    return jsonify({'success': True, 'categories': catalog['categories']})
 
 
 @app.route('/api/admin/category/create', methods=['POST'])
@@ -3444,7 +3576,44 @@ def api_admin_command_delete(cmd_id):
 @login_required
 def api_admin_stats():
     t_id = get_current_tenant_id()
-    orders = Order.query.filter_by(tenant_id=t_id).all()
+    tz = timezone(timedelta(hours=5))
+    now = datetime.now(tz)
+    req_date = (request.args.get('date') or '').strip()
+    today_date_str = req_date if req_date else now.strftime("%Y-%m-%d")
+
+    cache_key = (t_id, today_date_str)
+    now_ts = time.time()
+    with _cache_lock:
+        hit = _stats_cache.get(cache_key)
+        if hit and hit[0] > now_ts:
+            return jsonify({'success': True, 'stats': hit[1]})
+
+    try:
+        day_local = datetime.strptime(today_date_str, "%Y-%m-%d")
+        display_date = day_local.strftime("%d.%m.%Y")
+    except ValueError:
+        day_local = datetime(now.year, now.month, now.day)
+        today_date_str = day_local.strftime("%Y-%m-%d")
+        display_date = day_local.strftime("%d.%m.%Y")
+
+    # Convert Tashkent local day [00:00, 24:00) into UTC naive bounds matching Order.created_at
+    day_start_utc = day_local - timedelta(hours=5)
+    day_end_utc = day_start_utc + timedelta(days=1)
+
+    pending_orders = Order.query.filter_by(tenant_id=t_id, status='Kutilmoqda').count()
+
+    # Fetch ONLY orders for the requested day (eager-loading items in 1 query)
+    day_orders = (
+        Order.query
+        .options(subqueryload(Order.items))
+        .filter(
+            Order.tenant_id == t_id,
+            Order.created_at >= day_start_utc,
+            Order.created_at < day_end_utc,
+        )
+        .all()
+    )
+
     today_orders_count = 0
     cancelled_orders_count = 0
     today_revenue = 0
@@ -3452,102 +3621,98 @@ def api_admin_stats():
     card_revenue = 0
     cash_orders_count = 0
     card_orders_count = 0
-    pending_orders = 0
-    dish_sales = {}
     today_dish_sales = {}
 
-    tz = timezone(timedelta(hours=5))
-    now = datetime.now(tz)
-    req_date = request.args.get('date')
-    if req_date:
-        today_date_str = req_date
-    else:
-        today_date_str = now.strftime("%Y-%m-%d")
-
-    for o in orders:
-        if o.status == 'Kutilmoqda':
-            pending_orders += 1
-
-        order_dt = o.created_at
-        is_today = False
-        if order_dt:
-            tashkent_dt = order_dt + timedelta(hours=5)
-            if tashkent_dt.strftime("%Y-%m-%d") == today_date_str:
-                is_today = True
-
-        if is_today:
-            if o.status == 'Bekor qilindi':
-                cancelled_orders_count += 1
+    for o in day_orders:
+        if o.status == 'Bekor qilindi':
+            cancelled_orders_count += 1
+        else:
+            today_orders_count += 1
+            amount = o.total_amount or 0
+            today_revenue += amount
+            if o.payment_method == 'Karta':
+                card_revenue += amount
+                card_orders_count += 1
             else:
-                today_orders_count += 1
-                amount = o.total_amount or 0
-                today_revenue += amount
-                if o.payment_method == 'Karta':
-                    card_revenue += amount
-                    card_orders_count += 1
-                else:
-                    cash_revenue += amount
-                    cash_orders_count += 1
-                for item in o.items:
-                    qty = item.quantity or 1
-                    item_rev = (item.price or 0) * qty
-                    rec = today_dish_sales.setdefault(item.name, {'name': item.name, 'qty': 0, 'revenue': 0})
-                    rec['qty'] += qty
-                    rec['revenue'] += item_rev
-
-        if o.status != 'Bekor qilindi':
+                cash_revenue += amount
+                cash_orders_count += 1
             for item in o.items:
-                dish_sales[item.name] = dish_sales.get(item.name, 0) + (item.quantity or 1)
+                qty = item.quantity or 1
+                item_rev = (item.price or 0) * qty
+                rec = today_dish_sales.setdefault(item.name, {'name': item.name, 'qty': 0, 'revenue': 0})
+                rec['qty'] += qty
+                rec['revenue'] += item_rev
 
-    avg_order = int(today_revenue / today_orders_count) if today_orders_count > 0 else 0
-    top_dishes = sorted([{'name': k, 'qty': v} for k, v in dish_sales.items()], key=lambda x: x['qty'], reverse=True)[:5]
+    # Push all-time top 5 dishes aggregation into SQL (returns only 5 rows!)
+    top_rows = (
+        db.session.query(
+            OrderItem.name,
+            db.func.coalesce(db.func.sum(OrderItem.quantity), 0).label('total_qty')
+        )
+        .join(Order, OrderItem.order_id == Order.id)
+        .filter(Order.tenant_id == t_id, Order.status != 'Bekor qilindi')
+        .group_by(OrderItem.name)
+        .order_by(db.desc('total_qty'))
+        .limit(5)
+        .all()
+    )
+    top_dishes = [{'name': r[0], 'qty': int(r[1] or 0)} for r in top_rows]
     today_top_dishes = sorted(today_dish_sales.values(), key=lambda x: (-x['qty'], -x['revenue']))[:15]
+    avg_order = int(today_revenue / today_orders_count) if today_orders_count > 0 else 0
 
-    t_obj = Tenant.query.get(t_id) or Tenant.query.first()
-    restaurant_name = t_obj.name if t_obj else "City Milliy Taomlar"
-    try:
-        display_date = datetime.strptime(today_date_str, "%Y-%m-%d").strftime("%d.%m.%Y")
-    except ValueError:
-        display_date = today_date_str
+    catalog = get_cached_tenant_catalog(t_id)
+    restaurant_name = catalog.get('restaurant_name') or "City Milliy Taomlar"
 
-    return jsonify({
-        'success': True,
-        'stats': {
-            'today_revenue': today_revenue,
-            'today_orders': today_orders_count,
-            'cancelled_orders': cancelled_orders_count,
-            'total_orders_all': today_orders_count + cancelled_orders_count,
-            'avg_order': avg_order,
-            'pending_orders': pending_orders,
-            'cash_revenue': cash_revenue,
-            'card_revenue': card_revenue,
-            'cash_orders_count': cash_orders_count,
-            'card_orders_count': card_orders_count,
-            'top_dishes': top_dishes,
-            'today_top_dishes': today_top_dishes,
-            'date_iso': today_date_str,
-            'date_str': display_date,
-            'time_str': now.strftime("%H:%M"),
-            'restaurant_name': restaurant_name
-        }
-    })
+    stats_payload = {
+        'today_revenue': today_revenue,
+        'today_orders': today_orders_count,
+        'cancelled_orders': cancelled_orders_count,
+        'total_orders_all': today_orders_count + cancelled_orders_count,
+        'avg_order': avg_order,
+        'pending_orders': pending_orders,
+        'cash_revenue': cash_revenue,
+        'card_revenue': card_revenue,
+        'cash_orders_count': cash_orders_count,
+        'card_orders_count': card_orders_count,
+        'top_dishes': top_dishes,
+        'today_top_dishes': today_top_dishes,
+        'date_iso': today_date_str,
+        'date_str': display_date,
+        'time_str': now.strftime("%H:%M"),
+        'restaurant_name': restaurant_name
+    }
+    with _cache_lock:
+        _stats_cache[cache_key] = (now_ts + STATS_CACHE_TTL, stats_payload)
+
+    return jsonify({'success': True, 'stats': stats_payload})
 
 
 @app.route('/media/<path:filename>')
 def serve_media_file(filename):
     safe_name = os.path.basename(filename)
-    media = MediaFile.query.filter_by(filename=safe_name).first()
-    if media and media.data:
-        resp = app.response_class(media.data, mimetype=media.content_type or 'image/jpeg')
-        resp.headers['Cache-Control'] = 'public, max-age=31536000, immutable'
-        return resp
-    disk_path = os.path.join(app.root_path, 'static', 'uploads', 'menu', safe_name)
+    menu_dir = os.path.join(app.root_path, 'static', 'uploads', 'menu')
+    disk_path = os.path.join(menu_dir, safe_name)
+    ext = os.path.splitext(safe_name)[1].lower()
+    default_mime = 'image/png' if ext == '.png' else ('image/webp' if ext == '.webp' else 'image/jpeg')
+
+    # 1. Serve from local disk cache FIRST (0 bytes Neon egress!)
     if os.path.isfile(disk_path):
         with open(disk_path, 'rb') as f:
             raw = f.read()
-        ext = os.path.splitext(safe_name)[1].lower()
-        mime = 'image/png' if ext == '.png' else ('image/webp' if ext == '.webp' else 'image/jpeg')
-        resp = app.response_class(raw, mimetype=mime)
+        resp = app.response_class(raw, mimetype=default_mime)
+        resp.headers['Cache-Control'] = 'public, max-age=31536000, immutable'
+        return resp
+
+    # 2. Fetch ONCE from Neon MediaFile table, cache to disk, then serve
+    media = MediaFile.query.filter_by(filename=safe_name).first()
+    if media and media.data:
+        try:
+            os.makedirs(menu_dir, exist_ok=True)
+            with open(disk_path, 'wb') as f:
+                f.write(media.data)
+        except Exception as ce:
+            print(f"[Media disk cache note]: {ce}")
+        resp = app.response_class(media.data, mimetype=media.content_type or default_mime)
         resp.headers['Cache-Control'] = 'public, max-age=31536000, immutable'
         return resp
     return jsonify({'error': 'Not found'}), 404

@@ -147,7 +147,9 @@ async def main():
 
     dp = Dispatcher(storage=MemoryStorage())
 
-    # Avtomatik foydalanuvchini ro'yxatga olish middleware
+    # Avtomatik foydalanuvchini ro'yxatga olish middleware (RAM keshli — Neon so'rovlarini kamaytiradi)
+    _seen_bot_users = set()
+
     @dp.message.outer_middleware()
     async def auto_register_middleware(handler, event, data):
         try:
@@ -157,7 +159,12 @@ async def main():
                 tenant_data = data.get('tenant')
                 if tenant_data and isinstance(tenant_data, dict):
                     t_id = tenant_data.get('id', 1)
-                await add_user(u.id, "", 0.0, 0.0, tenant_id=t_id)
+                user_key = (t_id, u.id)
+                if user_key not in _seen_bot_users:
+                    await add_user(u.id, "", 0.0, 0.0, tenant_id=t_id)
+                    if len(_seen_bot_users) > 5000:
+                        _seen_bot_users.clear()
+                    _seen_bot_users.add(user_key)
         except Exception as ex:
             logging.warning(f"auto_register_middleware error: {ex}")
         return await handler(event, data)

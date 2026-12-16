@@ -34,7 +34,13 @@ async def get_db():
             db_url = "postgresql://" + db_url[len("postgresql+psycopg2://"):]
         elif db_url.startswith("postgresql+psycopg://"):
             db_url = "postgresql://" + db_url[len("postgresql+psycopg://"):]
-        pg_pool = await asyncpg.create_pool(db_url, statement_cache_size=0)
+        pg_pool = await asyncpg.create_pool(
+            db_url,
+            min_size=0,
+            max_size=4,
+            max_inactive_connection_lifetime=60.0,
+            statement_cache_size=0,
+        )
     
     async with pg_pool.acquire() as conn:
         yield AsyncPGWrapper(conn)
