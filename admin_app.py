@@ -530,8 +530,8 @@ class MediaFile(db.Model):
 
 # --- Jadvallarni yaratish va Auto-migration ---
 with app.app_context():
-    db.create_all()
     try:
+        db.create_all()
         from sqlalchemy import inspect, text
         inspector = inspect(db.engine)
         
@@ -829,9 +829,11 @@ with app.app_context():
 
         # Sample promocode auto-seeding disabled so Discounts section stays clean when cleared
 
-        # Existing buyurtmalarga order_reset_hours sozlamasiga ko'ra daily_id berish
+        # Existing buyurtmalarga order_reset_hours sozlamasiga ko'ra daily_id berish (faqat daily_id bo'sh bo'lsa)
         def recalculate_daily_ids():
             try:
+                if Order.query.filter(Order.daily_id.is_(None)).first() is None:
+                    return
                 setting_obj = Setting.query.first()
                 rh = getattr(setting_obj, 'order_reset_hours', 24)
                 if rh is None:
