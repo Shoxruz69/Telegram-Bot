@@ -2095,15 +2095,15 @@ def api_admin_me():
 @login_required
 def api_admin_orders():
     t_id = get_current_tenant_id()
-    raw_limit = request.args.get('limit', '150').strip().lower()
+    raw_limit = request.args.get('limit', '1000').strip().lower()
     force_refresh = request.args.get('refresh', '').strip() in ('1', 'true', 'yes')
     if raw_limit == 'all':
-        limit_val = 500
+        limit_val = 2000
     else:
         try:
-            limit_val = max(20, min(500, int(raw_limit)))
+            limit_val = max(20, min(2000, int(raw_limit)))
         except ValueError:
-            limit_val = 150
+            limit_val = 1000
 
     cache_key = (t_id, limit_val)
     now_ts = time.time()
