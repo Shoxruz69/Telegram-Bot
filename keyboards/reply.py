@@ -14,7 +14,7 @@ def format_url(url_str):
         return f"https://{url_str}"
     return url_str
 
-raw_base = format_url(env_web_app or render_url or "https://telegram-bot-2-j4nb.onrender.com")
+raw_base = format_url(render_url or env_web_app or "https://telegram-bot-2-j4nb.onrender.com")
 if not raw_base or "your-app" in raw_base:
     raw_base = "https://telegram-bot-2-j4nb.onrender.com"
 

@@ -57,8 +57,15 @@ def format_url(url_str):
         return f"https://{url_str}"
     return url_str
 
+def is_active_work_window_uz():
+    """Toshkent vaqti (UTC+5): 06:00-20:00 faol, 20:00-06:00 Render/Neon dam olish rejimi."""
+    from datetime import datetime, timezone, timedelta
+    now_uz = datetime.now(timezone(timedelta(hours=5)))
+    return 6 <= now_uz.hour < 20
+
+
 async def keep_alive():
-    """Render'da botni uxlatmaslik uchun har 2 daqiqada (120s) ping yuborish"""
+    """Faqat 06:00-20:00 (Toshkent) ish vaqtida Render'ni uyg'oq tutish; tunda Render Free soatlarini tejaydi."""
     raw_url = os.getenv("RENDER_EXTERNAL_URL", "") or os.getenv("WEB_APP_URL", "") or "https://telegram-bot-2-j4nb.onrender.com"
     url = format_url(raw_url)
     if url.endswith("/webapp"):
@@ -67,10 +74,14 @@ async def keep_alive():
     port = os.getenv("PORT", "5000")
     ssl_ctx = ssl._create_unverified_context()
 
-    logging.info(f"Keep-alive (Bot) ishga tushdi. Target URL: {url or 'Faqat localhost'}")
-    await asyncio.sleep(3)
+    logging.info(f"Keep-alive (Bot) ishga tushdi (06:00-20:00 UZ). Target URL: {url or 'Faqat localhost'}")
+    await asyncio.sleep(5)
 
     while True:
+        if not is_active_work_window_uz():
+            await asyncio.sleep(300)
+            continue
+
         try:
             req_local = urllib.request.Request(f"http://127.0.0.1:{port}/ping")
             await asyncio.to_thread(urllib.request.urlopen, req_local, timeout=10)
@@ -89,7 +100,7 @@ async def keep_alive():
             except Exception as e:
                 logging.warning(f"External keep-alive (Bot) ping xatosi: {e}")
 
-        await asyncio.sleep(120)
+        await asyncio.sleep(600)
 
 async def main():
     # 1. Ma'lumotlar bazasini initsializatsiya qilish

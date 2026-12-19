@@ -1293,6 +1293,11 @@ def start_self_ping():
         time.sleep(5)
         ssl_ctx = ssl._create_unverified_context()
         while True:
+            # 20:00-06:00 Toshkent dam olish vaqtida Render Free soatlarini tejash uchun self-ping to'xtatiladi (~310 soat/oy tejaladi)
+            if not is_neon_active_window():
+                time.sleep(300)
+                continue
+
             raw_url = os.getenv("RENDER_EXTERNAL_URL", "") or os.getenv("WEB_APP_URL", "") or "https://telegram-bot-2-j4nb.onrender.com"
             if raw_url:
                 raw_url = raw_url.strip().rstrip("/")
@@ -1300,10 +1305,10 @@ def start_self_ping():
                     base_url = f"https://{raw_url}"
                 else:
                     base_url = raw_url
-                
+
                 if base_url.endswith("/webapp"):
                     base_url = base_url[:-7]
-                
+
                 ping_url = f"{base_url}/ping"
                 try:
                     req = urllib.request.Request(ping_url, headers={"User-Agent": "KeepAlive-Admin/2.0"})
@@ -1311,8 +1316,8 @@ def start_self_ping():
                     print(f"[KeepAlive Admin] Ping muvaffaqiyatli: {ping_url}", flush=True)
                 except Exception as e:
                     print(f"[KeepAlive Admin] Ping xatosi: {e}", flush=True)
-            
-            time.sleep(120)
+
+            time.sleep(600)
 
     t = threading.Thread(target=ping_worker, daemon=True)
     t.start()
